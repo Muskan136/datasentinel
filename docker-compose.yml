@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:16
+    environment: {POSTGRES_USER: sentinel, POSTGRES_PASSWORD: sentinel, POSTGRES_DB: sentinel}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U sentinel"], interval: 5s, retries: 10}
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg2://sentinel:sentinel@db:5432/sentinel
+      SECRET_KEY: ${SECRET_KEY:-change-me-to-a-long-random-string-before-deploying}
+      CORS_ORIGINS: http://localhost:3000
+      FRESHNESS_INTERVAL_SECONDS: "300"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports: ["8000:8000"]
+    depends_on: {db: {condition: service_healthy}}
+  web:
+    build:
+      context: ./frontend
+      args: {NEXT_PUBLIC_API_URL: http://localhost:8000}
+    ports: ["3000:3000"]
+    depends_on: [api]
+volumes:
+  pgdata:
