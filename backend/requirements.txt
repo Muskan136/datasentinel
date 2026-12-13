@@ -1,0 +1,9 @@
+fastapi==0.168.0
+uvicorn==0.56.0
+sqlalchemy==2.1.10
+pyjwt==2.15.1
+psycopg2-binary==2.9.13
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.10.0
+anthropic==2.19.0
