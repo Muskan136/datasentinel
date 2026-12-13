@@ -1,0 +1,88 @@
+import numpy as np
+from app import alerts, main
+from app.explain import explain, ungrounded_numbers
+from .conftest import auth
+from .test_checks import make
+
+
+def setup(client):
+    admin = auth(client, "boss@x.com")
+    ds = client.post("/datasets", json={"name": "orders"}, headers=admin).json()
+    return admin, ds["id"]
+
+
+def feed(client, h, did, n_clean=6, seed=1):
+    rng = np.random.default_rng(seed)
+    for _ in range(n_clean):
+        assert client.post(f"/datasets/{did}/batches", json={"records": make(rng)}, headers=h).status_code == 201
+    return rng
+
+
+def test_clean_stream_no_incidents(client):
+    h, did = setup(client)
+    feed(client, h, did)
+    assert client.get("/incidents", headers=h).json() == []
+    s = client.get(f"/datasets/{did}/summary", headers=h).json()
+    assert s["health"] == 100 and s["batches"] == 6
+
+
+def test_fault_creates_incident_and_lifecycle(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr(main, "send_webhook", lambda url, text: sent.append(text))
+    h, did = setup(client)
+    rng = feed(client, h, did)
+    bad = [{**r, "amount": None} for r in make(rng)]
+    r = client.post(f"/datasets/{did}/batches", json={"records": bad}, headers=h).json()
+    inc = next(i for i in r["incidents"] if i["check"] == "nulls")
+    assert inc["severity"] == "critical" and inc["status"] == "open"
+    assert sent and "amount" in sent[0]
+    assert client.get(f"/datasets/{did}/summary", headers=h).json()["health"] <= 70
+    # same problem again de-duplicates and counts occurrences
+    r2 = client.post(f"/datasets/{did}/batches", json={"records": bad}, headers=h).json()
+    again = next(i for i in r2["incidents"] if i["check"] == "nulls")
+    assert again["id"] == inc["id"] and again["occurrences"] == 2
+    # explain then acknowledge then resolve
+    ex = client.post(f"/incidents/{inc['id']}/explain", headers=h).json()["explanation"]
+    assert ex["source"] == "template" and ex["grounded"] is True
+    assert client.patch(f"/incidents/{inc['id']}", json={"status": "acknowledged"}, headers=h).json()["status"] == "acknowledged"
+    assert client.patch(f"/incidents/{inc['id']}", json={"status": "resolved"}, headers=h).json()["status"] == "resolved"
+    assert client.patch(f"/incidents/{inc['id']}", json={"status": "nope"}, headers=h).status_code == 422
+
+
+def test_viewer_cannot_modify_incidents(client):
+    h, did = setup(client)
+    rng = feed(client, h, did)
+    r = client.post(f"/datasets/{did}/batches", json={"records": make(rng)[:50]}, headers=h).json()
+    iid = r["incidents"][0]["id"]
+    v = auth(client, "viewer@x.com")
+    assert client.get("/incidents", headers=v).status_code == 200
+    assert client.patch(f"/incidents/{iid}", json={"status": "resolved"}, headers=v).status_code == 403
+    assert client.post(f"/incidents/{iid}/explain", headers=v).status_code == 403
+
+
+class FakeLLM:
+    def __init__(self, text):
+        self.messages = self
+        self._t = text
+
+    def create(self, **kw):
+        class B:
+            type = "text"
+        b = B(); b.text = self._t
+        class R:
+            content = [b]
+        return R()
+
+
+def test_explainer_flags_invented_numbers():
+    ev = {"null_rate": 0.5, "baseline_null_rate": 0.05}
+    good = explain("nulls", "Null rate jumped", ev, client=FakeLLM("Null rate hit 50% versus a usual 5%."))
+    assert good["source"] == "llm" and good["grounded"]
+    bad = explain("nulls", "Null rate jumped", ev, client=FakeLLM("Null rate hit 50%, affecting 12345 customers."))
+    assert not bad["grounded"] and "12345" in bad["ungrounded_numbers"]
+    assert ungrounded_numbers("rows fell to 100 from 500", {"row_count": 100, "baseline_median": 500}) == []
+
+
+def test_webhook_never_raises():
+    assert alerts.send_webhook("http://127.0.0.1:9/nothing", "x") is False
+    assert alerts.send_webhook(None, "x") is False
