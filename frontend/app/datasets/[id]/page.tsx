@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import Batches from "@/components/Batches";
 import IncidentList from "@/components/Incidents";
+import Simulator from "@/components/Simulator";
 import Shell, { ago, healthFill, healthText } from "@/components/Shell";
 import { api, type Incident, type Me, type Summary } from "@/lib/api";
 
@@ -74,6 +76,7 @@ function Inner({ me }: { me: Me }) {
           <div className="mt-1 h-2 rounded-full bg-rule"><div className={`h-2 rounded-full ${healthFill(s.health)}`} style={{ width: `${s.health}%` }} /></div>
         </div>
       </div>
+      {s.dataset.name === "orders-demo" && me.role !== "viewer" && <Simulator id={id} onDone={load} />}
       <h2 className="mb-3 text-lg font-semibold">What needs attention</h2>
       <IncidentList items={inc} me={me} onChange={load} />
       <h2 className="mb-3 mt-10 text-lg font-semibold">Trends</h2>
@@ -83,6 +86,9 @@ function Inner({ me }: { me: Me }) {
         <Chart title="Drift per column" note="PSI above 0.15 is a warning, above 0.25 is critical." data={d.drift} keys={d.driftKeys} lines={[0.15, 0.25]} marks={d.marks} />
         <Chart title="Null rate (%) per column" note="Columns with no missing values are hidden." data={d.nulls} keys={d.nullKeys} marks={d.marks} />
       </div>
+      <h2 className="mb-3 mt-10 text-lg font-semibold">Recent batches</h2>
+      <p className="mb-3 text-sm text-mute">Select a batch to see what was measured in it.</p>
+      <Batches id={id} incidents={inc} refresh={s.batches + inc.length} />
     </>
   );
 }

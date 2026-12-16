@@ -34,3 +34,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   return res.json() as Promise<T>;
 }
+
+export type ColStat = { dtype: string; null_rate: number; n_unique: number; mean?: number; std?: number; min?: number; max?: number; psi?: number; top_values?: Record<string, number> };
+export type Batch = { id: number; created_at: string; row_count: number; profile: { columns: Record<string, ColStat> } };
+export type IngestResult = { batch: Batch; incidents: Incident[] };
+export type TeamUser = { id: number; email: string; role: string };

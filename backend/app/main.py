@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -170,6 +171,24 @@ def ingest_batch(dataset_id: int, body: BatchIn, tasks: BackgroundTasks, db: Ses
     for inc in incidents:
         if inc.severity == "critical" and inc.occurrences == 1:
             tasks.add_task(send_webhook, ds.webhook_url, f"🚨 [{ds.name}] {inc.message}")
+    return IngestOut(batch=batch, incidents=incidents)
+
+
+class SimIn(BaseModel):
+    fault: str | None = None
+
+
+@app.post("/datasets/{dataset_id}/simulate", response_model=IngestOut, status_code=201)
+def simulate(dataset_id: int, body: SimIn, db: Session = Depends(get_db), _: User = Depends(require_role("admin", "engineer"))):
+    """Interactive demo: send one new batch (healthy or with an injected fault) and watch detection react."""
+    import numpy as np
+    from .demo import FAULTS, make_batch
+    ds = _get_ds(db, dataset_id)
+    if ds.name != "orders-demo":
+        raise HTTPException(400, "Simulation is only available on the orders-demo dataset")
+    if body.fault and body.fault not in FAULTS:
+        raise HTTPException(422, f"fault must be one of: {', '.join(FAULTS)}")
+    batch, incidents = ingest_records(db, ds, make_batch(np.random.default_rng(), body.fault))
     return IngestOut(batch=batch, incidents=incidents)
 
 

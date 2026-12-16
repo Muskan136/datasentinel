@@ -97,3 +97,14 @@ def test_seed_demo_button(client):
     assert client.post("/admin/seed-demo", headers=h).status_code == 409
     v = auth(client, "viewer2@x.com")
     assert client.post("/admin/seed-demo", headers=v).status_code == 403
+
+
+def test_simulate_fault_and_healthy(client):
+    h, _ = setup(client)
+    did = client.post("/admin/seed-demo", headers=h).json()["dataset_id"]
+    client.patch  # noqa
+    bad = client.post(f"/datasets/{did}/simulate", json={"fault": "null_spike"}, headers=h)
+    assert bad.status_code == 201 and any(i["check"] == "nulls" for i in bad.json()["incidents"])
+    assert client.post(f"/datasets/{did}/simulate", json={"fault": "nope"}, headers=h).status_code == 422
+    other = client.post("/datasets", json={"name": "other"}, headers=h).json()["id"]
+    assert client.post(f"/datasets/{other}/simulate", json={}, headers=h).status_code == 400

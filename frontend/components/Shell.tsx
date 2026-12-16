@@ -36,7 +36,7 @@ export default function Shell({ children }: { children: (me: Me) => ReactNode })
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 px-4 sm:px-8">
           <div className="flex items-center gap-8">
             <Link href="/" className="py-4 text-base font-semibold tracking-tight">DataSentinel</Link>
-            <nav className="flex gap-6">{link("/", "Datasets")}{link("/incidents", "Incidents")}</nav>
+            <nav className="flex gap-5 overflow-x-auto">{link("/", "Datasets")}{link("/incidents", "Incidents")}{me.role === "admin" && link("/team", "Team")}</nav>
           </div>
           <div className="flex items-center gap-3 py-3 text-sm text-mute">
             <span>{me.email} <span className="rounded bg-paper px-1.5 py-0.5 text-xs text-ink">{me.role}</span></span>
