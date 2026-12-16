@@ -68,7 +68,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="DataSentinel API", version="1.0.0", lifespan=lifespan,
               description="Data & ML monitoring: ingest batches, profile them, detect schema/null/volume/drift/freshness problems, explain incidents.")
 app.add_middleware(CORSMiddleware, allow_origins=[o for o in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if o],
-                   allow_methods=["*"], allow_headers=["*"])
+                   allow_origin_regex=r"https://datasentinel[a-z0-9-]*\.vercel\.app", allow_methods=["*"], allow_headers=["*"])
 
 
 @app.get("/health")
@@ -146,27 +146,50 @@ def list_datasets(db: Session = Depends(get_db), _: User = Depends(current_user)
 
 
 # ---------- ingestion + detection ----------
-@app.post("/datasets/{dataset_id}/batches", response_model=IngestOut, status_code=201)
-def ingest_batch(dataset_id: int, body: BatchIn, tasks: BackgroundTasks, db: Session = Depends(get_db),
-                 _: User = Depends(require_role("admin", "engineer"))):
-    ds = _get_ds(db, dataset_id)
-    if len(body.records) > config.MAX_ROWS_PER_BATCH:
-        raise HTTPException(413, f"Max {config.MAX_ROWS_PER_BATCH} rows per batch")
+def ingest_records(db: Session, ds: Dataset, records: list[dict]) -> tuple[Batch, list[Incident]]:
     first = ds.reference is None
     if first:
-        ds.reference = build_reference(body.records)
-    prof = profile_records(body.records, ds.reference)
+        ds.reference = build_reference(records)
+    prof = profile_records(records, ds.reference)
     history = [b.profile for b in db.scalars(
         select(Batch).where(Batch.dataset_id == ds.id).order_by(Batch.id.desc()).limit(40)).all()][::-1]
     findings = evaluate(prof, history)
     batch = Batch(dataset_id=ds.id, row_count=prof["row_count"], profile=prof)
     db.add(batch)
     db.flush()
-    incidents = record_findings(db, ds, batch, findings)
+    return batch, record_findings(db, ds, batch, findings)
+
+
+@app.post("/datasets/{dataset_id}/batches", response_model=IngestOut, status_code=201)
+def ingest_batch(dataset_id: int, body: BatchIn, tasks: BackgroundTasks, db: Session = Depends(get_db),
+                 _: User = Depends(require_role("admin", "engineer"))):
+    ds = _get_ds(db, dataset_id)
+    if len(body.records) > config.MAX_ROWS_PER_BATCH:
+        raise HTTPException(413, f"Max {config.MAX_ROWS_PER_BATCH} rows per batch")
+    batch, incidents = ingest_records(db, ds, body.records)
     for inc in incidents:
         if inc.severity == "critical" and inc.occurrences == 1:
             tasks.add_task(send_webhook, ds.webhook_url, f"🚨 [{ds.name}] {inc.message}")
     return IngestOut(batch=batch, incidents=incidents)
+
+
+@app.post("/admin/seed-demo")
+def seed_demo(db: Session = Depends(get_db), user: User = Depends(require_role("admin"))):
+    """One click demo: a 30-batch 'orders' stream with 5 known faults injected."""
+    import numpy as np
+    from .demo import make_batch
+    name = "orders-demo"
+    if db.scalar(select(Dataset).where(Dataset.name == name)):
+        raise HTTPException(409, "Demo data already loaded")
+    ds = Dataset(name=name, owner_id=user.id)
+    db.add(ds)
+    db.flush()
+    rng = np.random.default_rng(42)
+    plan = {12: "null_spike", 16: "unit_change", 20: "volume_drop", 24: "category_shift", 27: "column_dropped"}
+    for i in range(30):
+        ingest_records(db, ds, make_batch(rng, plan.get(i)))
+    db.commit()
+    return {"dataset_id": ds.id, "batches": 30}
 
 
 @app.get("/datasets/{dataset_id}/batches", response_model=list[BatchOut])
