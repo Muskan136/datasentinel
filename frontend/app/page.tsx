@@ -14,6 +14,12 @@ function Overview({ me }: { me: Me }) {
   }, []);
   useEffect(() => { load().catch((e) => setErr(e.message)); }, [load]);
 
+  async function seed() {
+    setErr("");
+    try { await api("/admin/seed-demo", { method: "POST" }); await load(); }
+    catch (e) { setErr((e as Error).message); }
+  }
+
   async function create() {
     setErr("");
     try { await api("/datasets", { method: "POST", body: JSON.stringify({ name }) }); setName(""); await load(); }
@@ -28,6 +34,7 @@ function Overview({ me }: { me: Me }) {
           <div className="flex gap-2">
             <input className="rounded bg-slate-800 p-2 text-sm" placeholder="New dataset name" value={name} onChange={(e) => setName(e.target.value)} />
             <button onClick={create} className="rounded bg-indigo-600 px-3 text-sm hover:bg-indigo-500">Add</button>
+            {me.role === "admin" && <button onClick={seed} className="rounded border border-slate-600 px-3 text-sm hover:bg-slate-800">Load demo data</button>}
           </div>
         )}
       </div>
