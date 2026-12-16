@@ -22,26 +22,24 @@ export default function Login() {
       window.location.href = "/";
     } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   }
-
+  const input = "w-full rounded border border-rule bg-surface px-3 py-2 text-sm";
   return (
-    <main className="mx-auto mt-24 max-w-sm rounded-xl border border-slate-800 bg-slate-900/60 p-6">
-      <h1 className="text-2xl font-bold">🛡️ DataSentinel</h1>
-      <p className="mb-6 text-sm text-slate-400">Catch silent data and model failures before they reach a dashboard.</p>
-      <div className="space-y-3">
-        <input className="w-full rounded bg-slate-800 p-2" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className="w-full rounded bg-slate-800 p-2" type="password" placeholder="Password (min 8 chars)" value={password}
-          onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} />
-        {err && <p className="text-sm text-red-400">{err}</p>}
-        <button disabled={busy} onClick={() => submit()} className="w-full rounded bg-indigo-600 p-2 font-medium hover:bg-indigo-500 disabled:opacity-50">
-          {mode === "login" ? "Sign in" : "Create account"}
-        </button>
-        {DEMO_EMAIL && DEMO_PASSWORD && (
-          <button disabled={busy} onClick={() => submit(DEMO_EMAIL, DEMO_PASSWORD)} className="w-full rounded border border-slate-600 p-2 text-sm hover:bg-slate-800">Try the live demo (read-only)</button>
-        )}
-        <button className="w-full text-sm text-slate-400 hover:text-white" onClick={() => setMode(mode === "login" ? "register" : "login")}>
-          {mode === "login" ? "No account? Register" : "Have an account? Sign in"}
-        </button>
-      </div>
+    <main className="mx-auto grid min-h-screen max-w-5xl items-center gap-12 px-6 py-12 md:grid-cols-2">
+      <section>
+        <h1 className="text-4xl font-semibold leading-tight tracking-tight">Know when your data breaks before anyone else does.</h1>
+        <p className="mt-4 max-w-md leading-relaxed text-mute">DataSentinel checks every batch of data for missing columns, null spikes, volume drops and drift, then explains each problem using only measured evidence.</p>
+      </section>
+      <section className="rounded-lg border border-rule bg-surface p-6">
+        <h2 className="text-lg font-semibold">{mode === "login" ? "Sign in" : "Create your account"}</h2>
+        <div className="mt-4 space-y-3">
+          <label className="block text-sm">Email<input className={`${input} mt-1`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="block text-sm">Password<input className={`${input} mt-1`} type="password" placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} /></label>
+          {err && <p role="alert" className="text-sm text-crit">{err}</p>}
+          <button disabled={busy} onClick={() => submit()} className="w-full rounded bg-brand py-2 font-medium text-white hover:opacity-90 disabled:opacity-50">{mode === "login" ? "Sign in" : "Create account"}</button>
+          {DEMO_EMAIL && DEMO_PASSWORD && <button disabled={busy} onClick={() => submit(DEMO_EMAIL, DEMO_PASSWORD)} className="w-full rounded border border-rule py-2 text-sm hover:bg-paper">Explore the demo (read-only)</button>}
+          <button className="w-full text-sm text-mute hover:text-ink" onClick={() => setMode(mode === "login" ? "register" : "login")}>{mode === "login" ? "No account? Register" : "Have an account? Sign in"}</button>
+        </div>
+      </section>
     </main>
   );
 }
