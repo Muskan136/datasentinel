@@ -86,3 +86,14 @@ def test_explainer_flags_invented_numbers():
 def test_webhook_never_raises():
     assert alerts.send_webhook("http://127.0.0.1:9/nothing", "x") is False
     assert alerts.send_webhook(None, "x") is False
+
+
+def test_seed_demo_button(client):
+    h, _ = setup(client)
+    r = client.post("/admin/seed-demo", headers=h)
+    assert r.status_code == 200 and r.json()["batches"] == 30
+    inc = client.get("/incidents", headers=h).json()
+    assert len([i for i in inc if i["severity"] == "critical"]) == 5
+    assert client.post("/admin/seed-demo", headers=h).status_code == 409
+    v = auth(client, "viewer2@x.com")
+    assert client.post("/admin/seed-demo", headers=v).status_code == 403
