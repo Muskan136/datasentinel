@@ -1,84 +1,112 @@
-# 🛡️ DataSentinel — data & ML monitoring platform
+<div align="center">
 
-Pipelines and models fail **silently**: a column goes null, a unit changes, a feed stops, a distribution shifts.
-DataSentinel sits at ingestion, profiles every batch, catches these failures the moment they arrive, and explains
-each incident using only the evidence it measured.
+# 🛡️ DataSentinel
 
-**Live demo:** _add your Vercel link_ · **API docs:** _add your Render link_/docs
+**Data & ML monitoring that explains what broke.**
+Catches schema changes, null spikes, volume drops, drift and stale data the moment a batch arrives, then explains each incident using only numbers it actually measured.
 
-## What it does
-| Check | Catches | How |
-|---|---|---|
-| Schema | column removed/added, type changed | compared with the *majority* schema of recent batches (one bad batch never becomes the new normal) |
-| Volume | partial loads, replayed data | robust z-score (median/MAD) + ratio to the usual row count |
-| Nulls | broken joins, unfilled fields | null-rate jump versus a robust baseline |
-| Drift | unit changes, population shifts | **PSI** against a fixed reference (decile bins for numbers, category mix for text); id-like columns excluded |
-| Freshness | stalled pipelines | newest batch age vs. the dataset's own cadence (background sweep) |
-| Anomaly | several metrics moving together | Isolation Forest over batch-level metrics (weak signal; shown only if nothing sharper fired) |
+[![CI](https://github.com/Muskan136/datasentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/Muskan136/datasentinel/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 
-**Incidents** have a lifecycle (open → acknowledged → resolved), are de-duplicated per check+column, trigger Slack-compatible
-webhook alerts for critical issues, and feed a **0–100 health score**.
-**Explanations** come from an LLM (optional `ANTHROPIC_API_KEY`) that is told to use only numbers in the evidence JSON; the app then
-**verifies** every number in its answer against the evidence and flags anything it can't trace. Without a key, a deterministic template is used.
+### [🚀 Try the live demo](https://datasentinel-psi.vercel.app) · [📖 API docs](https://datasentinel-9gp9.onrender.com/docs) · [💻 Source](https://github.com/Muskan136/datasentinel)
 
-## Benchmark (fault injection, synthetic data — reproduce it yourself)
-60 streams × 30 batches of an orders table, 322 faults injected into random batches, 1,418 clean batches, real profiler + checks:
+</div>
+
+> **No sign-up needed.** Open the demo, go to `orders-demo`, click **Null spike** and watch the incident, health gauge and charts react in real time.
+> The API runs on a free server that sleeps when idle, so the very first request can take about 30 seconds.
+
+## Why it exists
+Pipelines and models fail **silently**: a column goes null, a unit changes, a feed stops, a distribution shifts. Nobody notices until a report or a prediction is wrong. DataSentinel sits at ingestion and catches these failures immediately.
+
+## What you get
+
+| | |
+|---|---|
+| **6 detection checks** | schema, volume, nulls, drift (PSI), freshness, anomaly (Isolation Forest) |
+| **Incident workflow** | open → acknowledged → resolved, de-duplicated, with Slack-compatible webhook alerts for critical issues |
+| **Verified explanations** | an LLM (optional key) may only use numbers from the evidence, and the app checks every number it writes against that evidence |
+| **Live dashboard** | auto-refreshing, animated health gauge, batch-history strip, trend charts with incident markers, command palette (`Ctrl K`), light/dark theme, mobile tab bar |
+| **Try-it simulator** | inject nine kinds of faults into a demo dataset and see them caught instantly |
+| **Roles & auth** | JWT login, scrypt-hashed passwords, admin / engineer / viewer, team management page |
+| **Privacy by design** | stores compact statistics per batch, never raw rows |
+
+## Results
+Measured by **fault injection**: 60 streams × 30 batches of a synthetic orders table, 322 injected faults, 1,418 clean batches, using the real profiler and checks.
 
 | Fault | Recall |
 |---|---|
 | null spike, column dropped, type change, volume drop, volume spike | 100% |
 | unit change (×100), major drift (+1σ), category shift | 100% |
-| **subtle drift (+0.3σ)** | **30%** (below the PSI threshold by design — see Limitations) |
-| **Overall recall** | **93.5%** (301/322), every fault attributed to the correct check |
-| **False alarms on clean batches** | **0 / 1,418** (batch-level precision 100%) |
+| subtle drift (+0.3σ) | **30%** |
+| **Overall** | **93.5%** (301 of 322), each attributed to the correct check |
+| **False alarms on clean batches** | **0 of 1,418** |
 
-Every fault is evaluated when its batch arrives (detection delay = 0 batches). `cd backend && python -m benchmark.run_benchmark 60`
+Reproduce it: `cd backend && python -m benchmark.run_benchmark 60`
 
-**Limitations (honest):** synthetic data; thresholds were tuned on this generator (the first version had a 19% false-alarm rate on
-id columns and recovery batches, fixed by excluding id-like columns and using a majority baseline); small shifts need more rows
-or lower thresholds; drift is measured against the first batch, so a deliberate long-term change needs a reference reset (planned).
+**Honest limits:** the data is synthetic and the thresholds were tuned on this generator. An earlier version had a 19% false-alarm rate (it flagged id columns and recovery batches); excluding id-like columns and comparing against a majority baseline fixed it. Small shifts need more rows or lower thresholds. Drift is measured against the first batch, so a deliberate long-term change needs a reference reset (planned).
 
 ## Architecture
+```mermaid
+flowchart LR
+  A[Python SDK / HTTP] --> B[FastAPI]
+  B --> C[Profiler: stats only]
+  C --> D[Checks: schema · volume · nulls · drift · freshness · anomaly]
+  D --> E[(PostgreSQL)]
+  D --> F[Incidents]
+  F --> G[Webhook alerts]
+  F --> H[Verified explainer]
+  I[Next.js dashboard] <--> B
 ```
-Python SDK / HTTP ──► FastAPI ──► profiler (stats only, no raw rows stored) ──► checks (pure functions) ──► incidents
-                          │                                                                 │
-                       PostgreSQL ◄───────────────────────────────────────────────┬────────┘
-                          ▲                                                       └─► webhook alerts · LLM explainer (verified)
- Next.js dashboard ───────┘   JWT auth, roles: admin / engineer / viewer
-```
-Stack: FastAPI · SQLAlchemy · PostgreSQL · pandas/NumPy/scikit-learn · Next.js (TypeScript, Tailwind, Recharts) · Docker Compose · GitHub Actions.
 
-## Run locally
+**Stack:** FastAPI · SQLAlchemy · PostgreSQL (Neon) · pandas · NumPy · scikit-learn · Next.js · TypeScript · Tailwind CSS · Recharts · Motion · Docker · GitHub Actions · Render · Vercel
+
+## Run it locally
 ```bash
-docker compose up --build                 # API :8000/docs, dashboard :3000
-python -m benchmark.seed_demo             # (from backend/, with a venv) fills a demo stream with 5 injected faults
+docker compose up --build            # API http://localhost:8000/docs, dashboard http://localhost:3000
 ```
-Without Docker: `cd backend && pip install -r requirements-dev.txt && pytest -q && uvicorn app.main:app --reload`, then `cd frontend && npm i && npm run dev`.
+Without Docker:
+```bash
+cd backend && pip install -r requirements-dev.txt && pytest -q && uvicorn app.main:app --reload
+cd frontend && npm install && npm run dev
+```
+The first account you register becomes the admin. On the Datasets page, **Load demo data** fills a sample stream.
 
 ## Use it from Python
 ```python
-from datasentinel import Client          # sdk/datasentinel.py, stdlib only
-c = Client("http://localhost:8000", "you@x.com", "password123")
-c.send("orders", df)                      # DataFrame or list of dicts; creates the dataset if needed
+from datasentinel import Client            # sdk/datasentinel.py, standard library only
+c = Client("http://localhost:8000", "you@example.com", "password123")
+result = c.send("orders", df)              # DataFrame or list of dicts; creates the dataset if needed
+print([i["message"] for i in result["incidents"]])
 ```
 
-## Deploy free (≈20 min)
-1. **Database:** create a free project on Neon → copy the connection string as `postgresql+psycopg2://…?sslmode=require`.
-2. **API:** Render → New → Blueprint → this repo (uses `render.yaml`). Set `DATABASE_URL`, `CORS_ORIGINS` (your Vercel URL).
-3. **Frontend:** Vercel → import repo, **Root Directory = `frontend`**, env `NEXT_PUBLIC_API_URL` = your Render URL.
-   For a one-click recruiter demo also set `NEXT_PUBLIC_DEMO_EMAIL=viewer@demo.dev` and `NEXT_PUBLIC_DEMO_PASSWORD=demo12345`.
-4. **Seed:** `python -m benchmark.seed_demo https://<your-render-url> admin@demo.dev <password>` (first account = admin).
-5. **Keep awake:** repo → Settings → Variables → `API_URL` = Render URL (the `keep-alive` workflow pings it every 10 min).
+## Deploy free
+1. **Database:** a free Neon project, then copy its connection string as `postgresql+psycopg2://…?sslmode=require`.
+2. **API:** Render web service (Docker, root directory `backend`) with `DATABASE_URL`, `SECRET_KEY`, optional `CORS_ORIGINS`.
+3. **Dashboard:** Vercel, root directory `frontend`, env `NEXT_PUBLIC_API_URL` = your Render URL.
+4. **Always on:** ping `<api>/health` every 5 minutes with UptimeRobot (free).
 
 ## Tests
-`cd backend && pytest -q` → 18 tests: auth/roles, profiling, every check, incident lifecycle & de-duplication, webhook safety,
-explainer grounding. CI also builds the frontend.
+`cd backend && pytest -q` runs 21 tests: auth and roles, profiling, every check, the incident lifecycle and de-duplication, webhook safety, explainer grounding, the demo account's limits, and the simulator. CI also builds the frontend.
 
 ## Project structure
 ```
-backend/app/        main.py (API) · checks.py (detection) · profiler.py · explain.py · alerts.py · security.py · models.py
-backend/benchmark/  generator.py (labelled faults) · run_benchmark.py · seed_demo.py
+backend/app/        main.py (API) · checks.py · profiler.py · explain.py · alerts.py · security.py · demo.py
+backend/benchmark/  generator.py · run_benchmark.py · seed_demo.py
 backend/tests/      API, checks, incidents, explainer
-frontend/           Next.js dashboard: login, datasets overview, dataset detail with charts, incidents
-sdk/                datasentinel.py client
+frontend/app/       landing page, login, datasets, dataset detail, incidents, team
+frontend/components/ Shell, Palette (Ctrl K), Simulator, Batches, Incidents, ui (gauge, heartbeat, toasts)
+sdk/                datasentinel.py
 ```
+
+## Roadmap
+- [x] Auth, ingestion, profiling, six checks, incidents, alerts, verified explainer
+- [x] Live dashboard, simulator, team management, public demo
+- [ ] Reference reset and per-column thresholds
+- [ ] Dense-embedding drift for text columns
+- [ ] Email alerts and scheduled digests
+
+## Author
+Built by **Muskan** · [GitHub](https://github.com/Muskan136)

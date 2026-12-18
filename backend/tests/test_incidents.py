@@ -108,3 +108,20 @@ def test_simulate_fault_and_healthy(client):
     assert client.post(f"/datasets/{did}/simulate", json={"fault": "nope"}, headers=h).status_code == 422
     other = client.post("/datasets", json={"name": "other"}, headers=h).json()["id"]
     assert client.post(f"/datasets/{other}/simulate", json={}, headers=h).status_code == 400
+
+
+def test_public_demo_login(client):
+    t = client.post("/auth/demo").json()["access_token"]
+    h = {"Authorization": f"Bearer {t}"}
+    assert client.get("/auth/me", headers=h).json()["role"] == "engineer"
+    ds = client.get("/datasets", headers=h).json()
+    assert [d["name"] for d in ds] == ["orders-demo"]
+    assert len([i for i in client.get("/incidents", headers=h).json() if i["severity"] == "critical"]) == 5
+    # can play with the simulator, cannot create datasets or push real data
+    assert client.post(f"/datasets/{ds[0]['id']}/simulate", json={"fault": "null_spike"}, headers=h).status_code == 201
+    assert client.post("/datasets", json={"name": "mine"}, headers=h).status_code == 403
+    assert client.post(f"/datasets/{ds[0]['id']}/batches", json={"records": [{"a": 1}]}, headers=h).status_code == 403
+    # the first real user to register is still the admin even though the demo account exists
+    a = auth(client, "owner@x.com")
+    assert client.get("/auth/me", headers=a).json()["role"] == "admin"
+    assert client.post("/auth/demo").status_code == 200      # idempotent

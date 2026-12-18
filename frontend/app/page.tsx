@@ -1,71 +1,95 @@
-"use client";
-import { motion } from "motion/react";
 import Link from "next/link";
-import { useState } from "react";
-import Shell, { ago, healthFill, healthText } from "@/components/Shell";
-import { CountUp, LiveBadge, Skeleton, useLive, useToast } from "@/components/ui";
-import { api, type Dataset, type Me, type Summary } from "@/lib/api";
+import DemoButton from "@/components/DemoButton";
+import { HeroPulse } from "@/components/ui";
+import { SITE } from "./layout";
 
-function Tile({ label, children, tone = "" }: { label: string; children: React.ReactNode; tone?: string }) {
-  return <div className="rounded-md border border-rule bg-surface p-4"><p className="text-xs text-mute">{label}</p><p className={`mt-1 text-3xl font-semibold ${tone}`}>{children}</p></div>;
-}
+const CHECKS = [
+  ["Schema", "A column disappears, appears or changes type.", "Compared with the majority schema of recent batches."],
+  ["Volume", "Half the rows never arrive, or a load is replayed.", "Robust z-score and ratio to the usual row count."],
+  ["Nulls", "A broken join leaves a field empty.", "Null-rate jump versus a robust baseline."],
+  ["Drift", "Prices switch from rupees to paise, or the city mix collapses.", "PSI against a fixed reference, per column."],
+  ["Freshness", "The pipeline stops and nobody notices.", "Age of the newest batch versus the dataset's own cadence."],
+  ["Anomaly", "Several metrics move together in a way no single rule sees.", "Isolation Forest over batch-level metrics."],
+] as const;
 
-function Overview({ me }: { me: Me }) {
-  const [rows, setRows] = useState<Summary[] | null>(null);
-  const [name, setName] = useState("");
-  const toast = useToast();
-  const load = async () => {
-    const ds = await api<Dataset[]>("/datasets");
-    setRows((await Promise.all(ds.map((d) => api<Summary>(`/datasets/${d.id}/summary`)))).sort((a, b) => a.health - b.health));
-  };
-  useLive(load, 8000);
-  const act = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); await load(); toast(ok, "ok"); } catch (e) { toast((e as Error).message, "error"); } };
-  const canEdit = me.role !== "viewer";
-  const crit = rows?.reduce((a, s) => a + s.open_incidents.critical, 0) ?? 0;
-  const avg = rows && rows.length ? Math.round(rows.reduce((a, s) => a + s.health, 0) / rows.length) : 0;
-  const batches = rows?.reduce((a, s) => a + s.batches, 0) ?? 0;
+const jsonLd = {
+  "@context": "https://schema.org", "@type": "SoftwareApplication", name: "DataSentinel", applicationCategory: "DeveloperApplication", operatingSystem: "Web",
+  description: "Data and ML monitoring platform that detects schema, null, volume, drift and freshness problems and explains each incident from measured evidence.",
+  url: SITE, author: { "@type": "Person", name: "Muskan", url: "https://github.com/Muskan136" }, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
+
+export default function Landing() {
+  const primary = "rounded-md bg-brand-solid px-5 py-3 font-medium text-white hover:opacity-90";
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-2xl font-semibold tracking-tight">Datasets</h1><p className="mt-1 flex items-center gap-2 text-sm text-mute"><LiveBadge /> Updates automatically</p></div>
-        {canEdit && (
-          <div className="flex flex-wrap gap-2">
-            <input aria-label="Dataset name" className="rounded border border-rule bg-surface px-3 py-2 text-sm" placeholder="New dataset name" value={name} onChange={(e) => setName(e.target.value)} />
-            <button className="rounded bg-brand-solid px-3 py-2 text-sm font-medium text-white hover:opacity-90" onClick={() => act(async () => { await api("/datasets", { method: "POST", body: JSON.stringify({ name }) }); setName(""); }, "Dataset added")}>Add dataset</button>
-            {me.role === "admin" && <button className="rounded border border-rule bg-surface px-3 py-2 text-sm hover:bg-paper" onClick={() => act(() => api("/admin/seed-demo", { method: "POST" }), "Demo data loaded")}>Load demo data</button>}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-8">
+        <span className="flex items-center gap-2 font-semibold"><span className="grid h-7 w-7 place-items-center rounded bg-brand-solid text-sm text-white">D</span>DataSentinel</span>
+        <nav className="flex items-center gap-4 text-sm">
+          <a href="https://github.com/Muskan136/datasentinel" className="text-mute hover:text-ink">GitHub</a>
+          <Link href="/login" className="rounded border border-rule bg-surface px-3 py-1.5 hover:bg-paper">Sign in</Link>
+        </nav>
+      </header>
+
+      <main>
+        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-8 md:grid-cols-2 md:py-20">
+          <div>
+            <p className="mb-3 inline-block rounded-full border border-rule bg-surface px-3 py-1 text-xs text-mute">Data and ML monitoring platform</p>
+            <h1 className="text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">Know when your data breaks before anyone else does.</h1>
+            <p className="mt-5 max-w-lg text-lg leading-relaxed text-mute">DataSentinel checks every batch of data at ingestion, flags what broke, and explains each incident using only numbers it actually measured.</p>
+            <div className="mt-8 flex flex-wrap items-start gap-3">
+              <DemoButton className={primary}>Try the live demo</DemoButton>
+              <a href="https://github.com/Muskan136/datasentinel" className="rounded-md border border-rule bg-surface px-5 py-3 font-medium hover:bg-paper">View the code</a>
+            </div>
+            <p className="mt-3 text-sm text-mute">No sign-up. The demo lets you inject faults and watch them get caught.</p>
           </div>
-        )}
-      </div>
-      {rows === null ? <div className="space-y-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div> : rows.length === 0 ? (
-        <div className="rounded-md border border-dashed border-rule bg-surface p-10 text-center"><p className="font-medium">No datasets yet</p><p className="mx-auto mt-1 max-w-md text-sm text-mute">Add a dataset, then send it batches through the API or Python SDK. Admins can also load a sample stream with five known faults.</p></div>
-      ) : (
-        <>
-          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Tile label="Datasets"><CountUp value={rows.length} /></Tile>
-            <Tile label="Average health" tone={healthText(avg)}><CountUp value={avg} /></Tile>
-            <Tile label="Critical incidents" tone={crit ? "text-crit" : "text-ok"}><CountUp value={crit} /></Tile>
-            <Tile label="Batches checked"><CountUp value={batches} /></Tile>
-          </div>
-          <div className="overflow-hidden rounded-md border border-rule bg-surface">
-            <div className="hidden grid-cols-[2fr_2fr_1.5fr_1fr_1fr] gap-4 border-b border-rule bg-paper px-4 py-2 text-xs font-medium text-mute md:grid"><span>Dataset</span><span>Health</span><span>Open incidents</span><span>Batches</span><span>Last data</span></div>
-            {rows.map((s, i) => (
-              <motion.div key={s.dataset.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-                <Link href={`/datasets/${s.dataset.id}`} className="grid gap-2 border-b border-rule px-4 py-4 last:border-0 hover:bg-paper md:grid-cols-[2fr_2fr_1.5fr_1fr_1fr] md:items-center md:gap-4">
-                  <span className="font-medium">{s.dataset.name}</span>
-                  <span className="flex items-center gap-3">
-                    <span className="h-2 w-full max-w-40 rounded-full bg-rule"><span className={`block h-2 rounded-full transition-all duration-700 ${healthFill(s.health)}`} style={{ width: `${s.health}%` }} /></span>
-                    <span className={`num w-8 text-sm font-semibold ${healthText(s.health)}`}>{s.health}</span>
-                  </span>
-                  <span className="num text-sm">{s.open_incidents.critical + s.open_incidents.warning + s.open_incidents.info === 0 ? <span className="text-ok">None</span> : (<>{s.open_incidents.critical > 0 && <span className="mr-2 text-crit">{s.open_incidents.critical} critical</span>}{s.open_incidents.warning > 0 && <span className="mr-2 text-warn">{s.open_incidents.warning} warning</span>}{s.open_incidents.info > 0 && <span className="text-brand">{s.open_incidents.info} info</span>}</>)}</span>
-                  <span className="num text-sm text-mute">{s.batches} batches</span>
-                  <span className="text-sm text-mute">{ago(s.last_batch_at)}</span>
-                </Link>
-              </motion.div>
+          <HeroPulse />
+        </section>
+
+        <section className="border-y border-rule bg-surface" aria-label="Results">
+          <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-8 text-center sm:px-8 md:grid-cols-4">
+            {[["93.5%", "of injected faults detected"], ["0 / 1,418", "false alarms on clean batches"], ["6", "independent checks"], ["21", "automated tests"]].map(([n, l]) => (
+              <div key={l}><dt className="num text-3xl font-semibold">{n}</dt><dd className="mt-1 text-sm text-mute">{l}</dd></div>
+            ))}
+          </dl>
+          <p className="px-4 pb-6 text-center text-xs text-mute">Measured by fault injection on synthetic data (322 faults, 60 streams). Subtle drift is caught only 30% of the time. Method and limits are in the README.</p>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-8">
+          <h2 className="text-2xl font-semibold tracking-tight">What it catches</h2>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {CHECKS.map(([t, what, how]) => (
+              <article key={t} className="rounded-md border border-rule bg-surface p-5">
+                <h3 className="font-semibold">{t}</h3>
+                <p className="mt-2 text-sm leading-relaxed">{what}</p>
+                <p className="mt-2 text-sm text-mute">{how}</p>
+              </article>
             ))}
           </div>
-        </>
-      )}
+        </section>
+
+        <section className="bg-surface">
+          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-8 md:grid-cols-3">
+            {[["1. Send a batch", "Post records from Python or any HTTP client. Only compact statistics are stored, never your raw rows."], ["2. It is checked instantly", "Six checks compare the batch with recent history and a fixed reference."], ["3. You get an explanation", "Each incident has evidence, a health score impact, and an explanation whose numbers are verified against the evidence."]].map(([t, d]) => (
+              <div key={t}><h3 className="font-semibold">{t}</h3><p className="mt-2 leading-relaxed text-mute">{d}</p></div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-8">
+          <h2 className="text-2xl font-semibold tracking-tight">See it catch a problem in 30 seconds</h2>
+          <p className="mx-auto mt-2 max-w-xl text-mute">Open the demo, choose Null spike, and watch the incident, the health gauge and the charts react.</p>
+          <div className="mt-6 flex justify-center"><DemoButton className={primary}>Try the live demo</DemoButton></div>
+          <p className="mt-10 text-sm text-mute">Built with FastAPI, PostgreSQL, scikit-learn, Next.js, TypeScript and Tailwind.</p>
+        </section>
+      </main>
+
+      <footer className="border-t border-rule bg-surface">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-mute sm:px-8">
+          <span>© DataSentinel · built by Muskan</span>
+          <span className="flex gap-4"><a href="https://github.com/Muskan136/datasentinel" className="hover:text-ink">GitHub</a><a href="https://datasentinel-9gp9.onrender.com/docs" className="hover:text-ink">API docs</a></span>
+        </div>
+      </footer>
     </>
   );
 }
-export default function Home() { return <Shell>{(me) => <Overview me={me} />}</Shell>; }

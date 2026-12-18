@@ -20,7 +20,7 @@ export default function Login() {
       if (mode === "register" && !e) await api("/auth/register", { method: "POST", body });
       const t = await api<{ access_token: string }>("/auth/login", { method: "POST", body });
       setToken(t.access_token);
-      window.location.href = "/";
+      window.location.href = "/datasets";
     } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   }
   const input = "w-full rounded border border-rule bg-surface px-3 py-2 text-sm";

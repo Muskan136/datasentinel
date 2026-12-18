@@ -29,14 +29,14 @@ export default function Shell({ children }: { children: (me: Me) => ReactNode })
   const path = usePathname();
   useEffect(() => { api<Me>("/auth/me").then(setMe).catch(() => { window.location.href = "/login"; }); }, []);
   if (!me) return <div className="mx-auto max-w-6xl space-y-4 p-8"><Skeleton className="h-8 w-48" /><Skeleton className="h-40 w-full" /><Skeleton className="h-40 w-full" /></div>;
-  const tabs = [["/", "Datasets"], ["/incidents", "Incidents"], ...(me.role === "admin" ? [["/team", "Team"]] : [])];
-  const active = (h: string) => (h === "/" ? path === "/" || path.startsWith("/datasets") : path === h);
+  const tabs = [["/datasets", "Datasets"], ["/incidents", "Incidents"], ...(me.role === "admin" ? [["/team", "Team"]] : [])];
+  const active = (h: string) => (h === "/datasets" ? path.startsWith("/datasets") : path === h);
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-rule bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 sm:px-8">
           <div className="flex items-center gap-8">
-            <Link href="/" className="flex items-center gap-2 py-4 text-base font-semibold tracking-tight"><span className="grid h-6 w-6 place-items-center rounded bg-brand-solid text-xs text-white">D</span>DataSentinel</Link>
+            <Link href="/datasets" className="flex items-center gap-2 py-4 text-base font-semibold tracking-tight"><span className="grid h-6 w-6 place-items-center rounded bg-brand-solid text-xs text-white">D</span>DataSentinel</Link>
             <nav className="hidden gap-6 md:flex">{tabs.map(([h, l]) => <Link key={h} href={h} className={`border-b-2 py-4 text-sm font-medium ${active(h) ? "border-brand text-ink" : "border-transparent text-mute hover:text-ink"}`}>{l}</Link>)}</nav>
           </div>
           <div className="flex items-center gap-2 text-sm">

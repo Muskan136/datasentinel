@@ -69,7 +69,7 @@ function Inner({ me }: { me: Me }) {
   const openCount = inc.filter((i) => i.status !== "resolved").length;
   return (
     <>
-      <Link href="/" className="text-sm text-mute hover:text-ink">← All datasets</Link>
+      <Link href="/datasets" className="text-sm text-mute hover:text-ink">← All datasets</Link>
       <div className="mb-6 mt-3 flex flex-wrap items-center justify-between gap-6 rounded-lg border border-rule bg-surface p-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold tracking-tight">{s.dataset.name}</h1><LiveBadge /></div>

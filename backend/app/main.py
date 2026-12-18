@@ -1,4 +1,4 @@
-import asyncio, os
+import asyncio, os, secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
@@ -19,6 +19,12 @@ from .schemas import (BatchIn, BatchOut, Credentials, DatasetIn, DatasetOut, Inc
 from .security import current_user, hash_password, make_token, require_role, verify_password
 
 PENALTY = {"critical": 30, "warning": 10, "info": 3}
+DEMO_EMAIL = "demo@datasentinel.app"
+
+
+def deny_demo(user: User):
+    if user.email == DEMO_EMAIL:
+        raise HTTPException(403, "The public demo account cannot do this. Register your own account to try it.")
 
 
 def record_findings(db: Session, ds: Dataset, batch: Batch | None, findings: list[Finding]) -> list[Incident]:
@@ -80,7 +86,7 @@ def health():
 # ---------- auth ----------
 @app.post("/auth/register", response_model=UserOut, status_code=201)
 def register(body: Credentials, db: Session = Depends(get_db)):
-    first = db.scalar(select(User.id).limit(1)) is None
+    first = db.scalar(select(User.id).where(User.email != DEMO_EMAIL).limit(1)) is None
     user = User(email=body.email, password_hash=hash_password(body.password), role="admin" if first else "viewer")
     db.add(user)
     try:
@@ -131,6 +137,7 @@ def _get_ds(db: Session, dataset_id: int) -> Dataset:
 
 @app.post("/datasets", response_model=DatasetOut, status_code=201)
 def create_dataset(body: DatasetIn, db: Session = Depends(get_db), user: User = Depends(require_role("admin", "engineer"))):
+    deny_demo(user)
     ds = Dataset(name=body.name.strip(), owner_id=user.id, webhook_url=body.webhook_url)
     db.add(ds)
     try:
@@ -163,7 +170,8 @@ def ingest_records(db: Session, ds: Dataset, records: list[dict]) -> tuple[Batch
 
 @app.post("/datasets/{dataset_id}/batches", response_model=IngestOut, status_code=201)
 def ingest_batch(dataset_id: int, body: BatchIn, tasks: BackgroundTasks, db: Session = Depends(get_db),
-                 _: User = Depends(require_role("admin", "engineer"))):
+                 user: User = Depends(require_role("admin", "engineer"))):
+    deny_demo(user)
     ds = _get_ds(db, dataset_id)
     if len(body.records) > config.MAX_ROWS_PER_BATCH:
         raise HTTPException(413, f"Max {config.MAX_ROWS_PER_BATCH} rows per batch")
@@ -192,15 +200,11 @@ def simulate(dataset_id: int, body: SimIn, db: Session = Depends(get_db), _: Use
     return IngestOut(batch=batch, incidents=incidents)
 
 
-@app.post("/admin/seed-demo")
-def seed_demo(db: Session = Depends(get_db), user: User = Depends(require_role("admin"))):
-    """One click demo: a 30-batch 'orders' stream with 5 known faults injected."""
+def _seed_orders_demo(db: Session, owner_id: int) -> Dataset:
+    """A 30-batch 'orders' stream with 5 known faults injected."""
     import numpy as np
     from .demo import make_batch
-    name = "orders-demo"
-    if db.scalar(select(Dataset).where(Dataset.name == name)):
-        raise HTTPException(409, "Demo data already loaded")
-    ds = Dataset(name=name, owner_id=user.id)
+    ds = Dataset(name="orders-demo", owner_id=owner_id)
     db.add(ds)
     db.flush()
     rng = np.random.default_rng(42)
@@ -208,7 +212,32 @@ def seed_demo(db: Session = Depends(get_db), user: User = Depends(require_role("
     for i in range(30):
         ingest_records(db, ds, make_batch(rng, plan.get(i)))
     db.commit()
+    return ds
+
+
+@app.post("/admin/seed-demo")
+def seed_demo(db: Session = Depends(get_db), user: User = Depends(require_role("admin"))):
+    if db.scalar(select(Dataset).where(Dataset.name == "orders-demo")):
+        raise HTTPException(409, "Demo data already loaded")
+    ds = _seed_orders_demo(db, user.id)
     return {"dataset_id": ds.id, "batches": 30}
+
+
+@app.post("/auth/demo", response_model=Token)
+def demo_login(db: Session = Depends(get_db)):
+    """One-click public demo: a shared engineer account that can explore and inject faults but cannot create datasets or ingest real data."""
+    user = db.scalar(select(User).where(User.email == DEMO_EMAIL))
+    try:
+        if not user:
+            user = User(email=DEMO_EMAIL, password_hash=hash_password(secrets.token_urlsafe(24)), role="engineer")
+            db.add(user)
+            db.commit()
+        if not db.scalar(select(Dataset).where(Dataset.name == "orders-demo")):
+            _seed_orders_demo(db, user.id)
+    except IntegrityError:        # two first visitors at once: the other request won, carry on
+        db.rollback()
+        user = db.scalar(select(User).where(User.email == DEMO_EMAIL))
+    return Token(access_token=make_token(user))
 
 
 @app.get("/datasets/{dataset_id}/batches", response_model=list[BatchOut])

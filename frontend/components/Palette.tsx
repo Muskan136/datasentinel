@@ -27,7 +27,7 @@ export default function Palette({ admin }: { admin: boolean }) {
   }, []);
   useEffect(() => { if (open) { setQ(""); setSel(0); api<Dataset[]>("/datasets").then(setDs).catch(() => {}); setTimeout(() => input.current?.focus(), 30); } }, [open]);
   const items: Item[] = useMemo(() => [
-    { label: "Go to Datasets", hint: "page", run: () => router.push("/") },
+    { label: "Go to Datasets", hint: "page", run: () => router.push("/datasets") },
     { label: "Go to Incidents", hint: "page", run: () => router.push("/incidents") },
     ...(admin ? [{ label: "Go to Team", hint: "page", run: () => router.push("/team") }] : []),
     ...ds.map((d) => ({ label: `Open ${d.name}`, hint: "dataset", run: () => router.push(`/datasets/${d.id}`) })),
