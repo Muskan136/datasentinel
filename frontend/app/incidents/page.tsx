@@ -19,7 +19,7 @@ function Inner({ me }: { me: Me }) {
       <div className="mb-5 flex flex-wrap items-center gap-2">
         {(["all", "critical", "warning", "info"] as const).map((s) => (
           <button key={s} onClick={() => setSev(s)} aria-pressed={sev === s}
-            className={`rounded-full border px-3 py-1 text-sm capitalize ${sev === s ? (s === "all" ? "border-ink bg-ink text-white" : sevBadge[s]) : "border-rule bg-surface text-mute hover:text-ink"}`}>
+            className={`rounded-full border px-3 py-1 text-sm capitalize ${sev === s ? (s === "all" ? "border-ink bg-ink text-paper" : sevBadge[s]) : "border-rule bg-surface text-mute hover:text-ink"}`}>
             {s} <span className="num">{counts[s]}</span>
           </button>
         ))}

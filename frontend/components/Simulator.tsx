@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, type IngestResult } from "@/lib/api";
+import { useToast } from "./ui";
 
 const FAULTS: [string | null, string][] = [
   [null, "Healthy batch"], ["null_spike", "Null spike"], ["column_dropped", "Drop a column"], ["type_change", "Change a data type"],
@@ -11,9 +12,10 @@ export default function Simulator({ id, onDone }: { id: string; onDone: () => vo
   const [busy, setBusy] = useState<string | null>(null);
   const [res, setRes] = useState<{ label: string; r: IngestResult } | null>(null);
   const [err, setErr] = useState("");
+  const toast = useToast();
   async function send(fault: string | null, label: string) {
     setBusy(label); setErr("");
-    try { setRes({ label, r: await api<IngestResult>(`/datasets/${id}/simulate`, { method: "POST", body: JSON.stringify({ fault }) }) }); onDone(); }
+    try { setRes({ label, r: await api<IngestResult>(`/datasets/${id}/simulate`, { method: "POST", body: JSON.stringify({ fault }) }) }); onDone(); toast(fault ? "Batch sent. Checking for problems…" : "Healthy batch sent", "info"); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(null); }
   }
   return (

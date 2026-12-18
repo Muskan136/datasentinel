@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { HeroPulse } from "@/components/ui";
 import { api, setToken } from "@/lib/api";
 
 const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL;
@@ -28,6 +29,7 @@ export default function Login() {
       <section>
         <h1 className="text-4xl font-semibold leading-tight tracking-tight">Know when your data breaks before anyone else does.</h1>
         <p className="mt-4 max-w-md leading-relaxed text-mute">DataSentinel checks every batch of data for missing columns, null spikes, volume drops and drift, then explains each problem using only measured evidence.</p>
+        <div className="mt-8 max-w-md"><HeroPulse /></div>
       </section>
       <section className="rounded-lg border border-rule bg-surface p-6">
         <h2 className="text-lg font-semibold">{mode === "login" ? "Sign in" : "Create your account"}</h2>
@@ -35,7 +37,7 @@ export default function Login() {
           <label className="block text-sm">Email<input className={`${input} mt-1`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="block text-sm">Password<input className={`${input} mt-1`} type="password" placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} /></label>
           {err && <p role="alert" className="text-sm text-crit">{err}</p>}
-          <button disabled={busy} onClick={() => submit()} className="w-full rounded bg-brand py-2 font-medium text-white hover:opacity-90 disabled:opacity-50">{mode === "login" ? "Sign in" : "Create account"}</button>
+          <button disabled={busy} onClick={() => submit()} className="w-full rounded bg-brand-solid py-2 font-medium text-white hover:opacity-90 disabled:opacity-50">{mode === "login" ? "Sign in" : "Create account"}</button>
           {DEMO_EMAIL && DEMO_PASSWORD && <button disabled={busy} onClick={() => submit(DEMO_EMAIL, DEMO_PASSWORD)} className="w-full rounded border border-rule py-2 text-sm hover:bg-paper">Explore the demo (read-only)</button>}
           <button className="w-full text-sm text-mute hover:text-ink" onClick={() => setMode(mode === "login" ? "register" : "login")}>{mode === "login" ? "No account? Register" : "Have an account? Sign in"}</button>
         </div>

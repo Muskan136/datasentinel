@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
+import { useToast } from "@/components/ui";
 import { api, type Me, type TeamUser } from "@/lib/api";
 
 const ROLE_HELP: Record<string, string> = { admin: "Manage people and everything below", engineer: "Create datasets, send data, handle incidents", viewer: "Read-only access" };
@@ -8,11 +9,12 @@ const ROLE_HELP: Record<string, string> = { admin: "Manage people and everything
 function Inner({ me }: { me: Me }) {
   const [users, setUsers] = useState<TeamUser[]>([]);
   const [msg, setMsg] = useState("");
+  const toast = useToast();
   const load = useCallback(() => api<TeamUser[]>("/users").then(setUsers).catch((e) => setMsg(e.message)), []);
   useEffect(() => { load(); }, [load]);
   async function setRole(u: TeamUser, role: string) {
     setMsg("");
-    try { await api(`/users/${u.id}/role?role=${role}`, { method: "PATCH" }); setMsg(`${u.email} is now ${role}.`); load(); }
+    try { await api(`/users/${u.id}/role?role=${role}`, { method: "PATCH" }); toast(`${u.email} is now ${role}.`, "ok"); load(); }
     catch (e) { setMsg((e as Error).message); }
   }
   return (

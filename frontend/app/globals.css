@@ -7,12 +7,34 @@
   --color-mute: #5b6b7f;
   --color-rule: #dde3ea;
   --color-brand: #2457d6;
+  --color-brand-solid: #2457d6;
   --color-ok: #1b8a6b;
   --color-warn: #b7791f;
   --color-crit: #c62f2f;
   --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
-body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+/* Soft dark theme (slate, not black). Same token names, so every component adapts. */
+[data-theme="dark"] {
+  --color-paper: #141c28;
+  --color-surface: #1c2636;
+  --color-ink: #e8eef6;
+  --color-mute: #9aabbf;
+  --color-rule: #2b3a4f;
+  --color-brand: #7ea0ff;
+  --color-brand-solid: #3566e0;
+  --color-ok: #43cda0;
+  --color-warn: #e6ae4a;
+  --color-crit: #ff7878;
+  color-scheme: dark;
+}
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); transition: background-color .25s, color .25s; }
 .num { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+@keyframes pulse-dot { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ok) 55%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes cell-in { from { opacity: 0; transform: translateY(6px) scale(.7); } to { opacity: 1; transform: none; } }
+.live-dot { animation: pulse-dot 1.6s infinite; }
+.skeleton { background: linear-gradient(90deg, var(--color-rule) 25%, color-mix(in srgb, var(--color-rule) 40%, var(--color-surface)) 50%, var(--color-rule) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 6px; }
+.cell-in { animation: cell-in .4s both; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

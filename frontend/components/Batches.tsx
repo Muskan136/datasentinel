@@ -3,16 +3,15 @@ import { useEffect, useState } from "react";
 import { api, type Batch, type Incident } from "@/lib/api";
 import { ago } from "./Shell";
 
-export default function Batches({ id, incidents, refresh }: { id: string; incidents: Incident[]; refresh: unknown }) {
+export default function Batches({ id, incidents, refresh, open, setOpen }: { id: string; incidents: Incident[]; refresh: unknown; open: number | null; setOpen: (n: number | null) => void }) {
   const [rows, setRows] = useState<Batch[]>([]);
-  const [open, setOpen] = useState<number | null>(null);
   useEffect(() => { api<Batch[]>(`/datasets/${id}/batches?limit=15`).then(setRows).catch(() => {}); }, [id, refresh]);
   return (
     <div className="overflow-hidden rounded-md border border-rule bg-surface">
       {rows.map((b) => {
         const flags = incidents.filter((i) => i.batch_id === b.id).length;
         return (
-          <div key={b.id} className="border-b border-rule last:border-0">
+          <div key={b.id} id={`batch-${b.id}`} className="border-b border-rule last:border-0">
             <button onClick={() => setOpen(open === b.id ? null : b.id)} aria-expanded={open === b.id} className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left text-sm hover:bg-paper">
               <span className="font-medium">Batch #{b.id}</span>
               <span className="num text-mute">{b.row_count} rows · {ago(b.created_at)}</span>

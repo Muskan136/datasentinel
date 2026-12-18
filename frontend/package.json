@@ -2,8 +2,13 @@
   "name": "datasentinel-web",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "dev": "next dev", "build": "next build", "start": "next start" },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
   "dependencies": {
+    "motion": "15.0.3",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
