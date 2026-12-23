@@ -1,7 +1,7 @@
-import asyncio, os, secrets
+import asyncio, csv, io, json, os, secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -12,11 +12,11 @@ from .alerts import send_webhook
 from .checks import SEV_RANK, Finding, check_freshness, evaluate
 from .db import Base, SessionLocal, engine, get_db
 from .explain import explain
-from .models import Batch, Dataset, Incident, User, now
+from .models import ApiKey, Batch, Dataset, Incident, User, now
 from .profiler import build_reference, profile_records
-from .schemas import (BatchIn, BatchOut, Credentials, DatasetIn, DatasetOut, IncidentOut, IncidentUpdate, IngestOut,
-                      Token, UserOut)
-from .security import current_user, hash_password, make_token, require_role, verify_password
+from .schemas import (BatchIn, BatchOut, Credentials, DatasetIn, DatasetOut, DatasetPatch, DatasetSettings, IncidentOut, IncidentUpdate,
+                      IngestOut, KeyIn, KeyOut, Token, UserOut)
+from .security import current_user, hash_key, hash_password, make_token, require_role, verify_password
 
 PENALTY = {"critical": 30, "warning": 10, "info": 3}
 DEMO_EMAIL = "demo@datasentinel.app"
@@ -159,8 +159,10 @@ def ingest_records(db: Session, ds: Dataset, records: list[dict]) -> tuple[Batch
     if first:
         ds.reference = build_reference(records)
     prof = profile_records(records, ds.reference)
-    history = [b.profile for b in db.scalars(
-        select(Batch).where(Batch.dataset_id == ds.id).order_by(Batch.id.desc()).limit(40)).all()][::-1]
+    q = select(Batch).where(Batch.dataset_id == ds.id)
+    if ds.baseline_batch_id:
+        q = q.where(Batch.id > ds.baseline_batch_id)
+    history = [b.profile for b in db.scalars(q.order_by(Batch.id.desc()).limit(40)).all()][::-1]
     findings = evaluate(prof, history)
     batch = Batch(dataset_id=ds.id, row_count=prof["row_count"], profile=prof)
     db.add(batch)
@@ -268,6 +270,93 @@ def summary(dataset_id: int, db: Session = Depends(get_db), _: User = Depends(cu
             "batches": len(batches), "last_batch_at": batches[-1].created_at.isoformat() if batches else None, "series": series}
 
 
+@app.post("/datasets/{dataset_id}/upload", response_model=IngestOut, status_code=201)
+async def upload_csv(dataset_id: int, file: UploadFile = File(...), db: Session = Depends(get_db),
+                     user: User = Depends(require_role("admin", "engineer"))):
+    """Upload a CSV file as one batch (drag-and-drop in the dashboard)."""
+    import pandas as pd
+    deny_demo(user)
+    ds = _get_ds(db, dataset_id)
+    raw = await file.read()
+    if len(raw) > 8_000_000:
+        raise HTTPException(413, "CSV is larger than 8 MB")
+    try:
+        df = pd.read_csv(io.BytesIO(raw))
+    except Exception:
+        raise HTTPException(422, "Could not read this file as CSV")
+    if df.empty or len(df.columns) == 0:
+        raise HTTPException(422, "The CSV has no rows")
+    if len(df) > config.MAX_ROWS_PER_BATCH:
+        raise HTTPException(413, f"Max {config.MAX_ROWS_PER_BATCH} rows per batch")
+    batch, incidents = ingest_records(db, ds, json.loads(df.to_json(orient="records")))
+    return IngestOut(batch=batch, incidents=incidents)
+
+
+@app.post("/datasets/{dataset_id}/reset-baseline")
+def reset_baseline(dataset_id: int, db: Session = Depends(get_db), user: User = Depends(require_role("admin", "engineer"))):
+    """'Accept the current data as the new normal': the next batch becomes the new reference and open incidents are resolved."""
+    deny_demo(user)
+    ds = _get_ds(db, dataset_id)
+    ds.baseline_batch_id = db.scalar(select(Batch.id).where(Batch.dataset_id == ds.id).order_by(Batch.id.desc()).limit(1))
+    ds.reference = None
+    closed = db.scalars(select(Incident).where(Incident.dataset_id == ds.id, Incident.status != "resolved")).all()
+    for i in closed:
+        i.status, i.handled_by = "resolved", user.id
+    db.commit()
+    return {"resolved_incidents": len(closed)}
+
+
+@app.patch("/datasets/{dataset_id}", response_model=DatasetSettings)
+def update_dataset(dataset_id: int, body: DatasetPatch, db: Session = Depends(get_db), user: User = Depends(require_role("admin", "engineer"))):
+    deny_demo(user)
+    ds = _get_ds(db, dataset_id)
+    ds.webhook_url = (body.webhook_url or "").strip() or None
+    db.commit()
+    return ds
+
+
+@app.delete("/datasets/{dataset_id}", status_code=204)
+def delete_dataset(dataset_id: int, db: Session = Depends(get_db), user: User = Depends(require_role("admin"))):
+    ds = _get_ds(db, dataset_id)
+    for inc in db.scalars(select(Incident).where(Incident.dataset_id == ds.id)).all():
+        db.delete(inc)
+    db.delete(ds)
+    db.commit()
+    return Response(status_code=204)
+
+
+@app.post("/datasets/{dataset_id}/test-alert")
+def test_alert(dataset_id: int, db: Session = Depends(get_db), user: User = Depends(require_role("admin", "engineer"))):
+    ds = _get_ds(db, dataset_id)
+    return {"sent": send_webhook(ds.webhook_url, f"✅ DataSentinel test alert for dataset '{ds.name}'")}
+
+
+# ---------- API keys ----------
+@app.post("/api-keys")
+def create_key(body: KeyIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    deny_demo(user)
+    raw = "ds_" + secrets.token_urlsafe(32)
+    key = ApiKey(user_id=user.id, name=body.name.strip(), prefix=raw[:10], key_hash=hash_key(raw))
+    db.add(key)
+    db.commit()
+    return {"id": key.id, "name": key.name, "key": raw, "note": "Copy this key now. It is shown only once."}
+
+
+@app.get("/api-keys", response_model=list[KeyOut])
+def list_keys(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    return db.scalars(select(ApiKey).where(ApiKey.user_id == user.id).order_by(ApiKey.id.desc())).all()
+
+
+@app.delete("/api-keys/{key_id}", status_code=204)
+def delete_key(key_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    key = db.get(ApiKey, key_id)
+    if not key or key.user_id != user.id:
+        raise HTTPException(404, "Key not found")
+    db.delete(key)
+    db.commit()
+    return Response(status_code=204)
+
+
 # ---------- incidents ----------
 @app.get("/incidents", response_model=list[IncidentOut])
 def list_incidents(status: str | None = None, dataset_id: int | None = None, limit: int = 100,
@@ -278,6 +367,21 @@ def list_incidents(status: str | None = None, dataset_id: int | None = None, lim
     if dataset_id:
         q = q.where(Incident.dataset_id == dataset_id)
     return db.scalars(q).all()
+
+
+@app.get("/export/incidents.csv")
+def export_incidents(status: str | None = None, dataset_id: int | None = None, db: Session = Depends(get_db), _: User = Depends(current_user)):
+    q = select(Incident).order_by(Incident.id)
+    if status:
+        q = q.where(Incident.status == status)
+    if dataset_id:
+        q = q.where(Incident.dataset_id == dataset_id)
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["id", "dataset_id", "batch_id", "check", "severity", "column", "status", "occurrences", "message", "created_at", "updated_at"])
+    for i in db.scalars(q).all():
+        w.writerow([i.id, i.dataset_id, i.batch_id, i.check, i.severity, i.column or "", i.status, i.occurrences, i.message, i.created_at.isoformat(), i.updated_at.isoformat()])
+    return Response(out.getvalue(), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=incidents.csv"})
 
 
 @app.patch("/incidents/{incident_id}", response_model=IncidentOut)

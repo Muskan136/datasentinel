@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Batches from "@/components/Batches";
+import DatasetTools from "@/components/DatasetTools";
 import IncidentList from "@/components/Incidents";
 import Shell, { ago } from "@/components/Shell";
 import Simulator from "@/components/Simulator";
@@ -79,6 +80,7 @@ function Inner({ me }: { me: Me }) {
         <Gauge value={s.health} />
       </div>
       {s.dataset.name === "orders-demo" && me.role !== "viewer" && <Simulator id={id} onDone={load} />}
+      {me.role !== "viewer" && <DatasetTools id={id} me={me} onDone={load} />}
       <h2 className="mb-3 text-lg font-semibold">What needs attention</h2>
       <IncidentList items={inc} me={me} onChange={load} />
       <h2 className="mb-1 mt-10 text-lg font-semibold">Trends</h2>

@@ -7,3 +7,4 @@ pandas==3.1.2
 numpy==2.5.5
 scikit-learn==1.10.0
 anthropic==2.19.0
+python-multipart==0.0.34

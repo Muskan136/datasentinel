@@ -125,3 +125,41 @@ def test_public_demo_login(client):
     a = auth(client, "owner@x.com")
     assert client.get("/auth/me", headers=a).json()["role"] == "admin"
     assert client.post("/auth/demo").status_code == 200      # idempotent
+
+
+def test_csv_upload_reset_keys_export_delete(client):
+    import io
+    h, did = setup(client)
+    rng = np.random.default_rng(3)
+    import pandas as pd
+    for _ in range(6):
+        df = pd.DataFrame(make(rng) if (make := __import__("tests.test_checks", fromlist=["make"]).make) else [])
+        r = client.post(f"/datasets/{did}/upload", files={"file": ("b.csv", df.to_csv(index=False), "text/csv")}, headers=h)
+        assert r.status_code == 201
+    assert client.post(f"/datasets/{did}/upload", files={"file": ("x.csv", "", "text/csv")}, headers=h).status_code == 422
+    assert client.post(f"/datasets/{did}/upload", files={"file": ("x.csv", "a,b\n", "text/csv")}, headers=h).status_code == 422
+    # a bad csv creates an incident; reset-baseline resolves it and starts a new normal
+    bad = pd.DataFrame(make(rng)).assign(amount=None)
+    r = client.post(f"/datasets/{did}/upload", files={"file": ("bad.csv", bad.to_csv(index=False), "text/csv")}, headers=h).json()
+    assert any(i["check"] == "nulls" for i in r["incidents"])
+    assert client.post(f"/datasets/{did}/reset-baseline", headers=h).json()["resolved_incidents"] >= 1
+    r = client.post(f"/datasets/{did}/upload", files={"file": ("n.csv", bad.to_csv(index=False), "text/csv")}, headers=h).json()
+    assert r["incidents"] == []                     # the null-heavy data is the new normal (becomes reference)
+    # api keys: create, use instead of a login token, revoke
+    k = client.post("/api-keys", json={"name": "ci"}, headers=h).json()
+    kh = {"Authorization": f"Bearer {k['key']}"}
+    assert client.get("/auth/me", headers=kh).status_code == 200
+    assert client.get("/api-keys", headers=h).json()[0]["last_used_at"] is not None
+    assert "key" not in client.get("/api-keys", headers=h).json()[0]
+    assert client.delete(f"/api-keys/{k['id']}", headers=h).status_code == 204
+    assert client.get("/auth/me", headers=kh).status_code == 401
+    assert client.get("/auth/me", headers={"Authorization": "Bearer ds_nonsense"}).status_code == 401
+    # export + settings + delete
+    csv_text = client.get("/export/incidents.csv", headers=h).text
+    assert csv_text.startswith("id,dataset_id") and "nulls" in csv_text
+    assert client.patch(f"/datasets/{did}", json={"webhook_url": "https://example.com/hook"}, headers=h).json()["webhook_url"] == "https://example.com/hook"
+    assert client.post(f"/datasets/{did}/test-alert", headers=h).json() == {"sent": False}   # unreachable URL, never raises
+    v = auth(client, "v9@x.com")
+    assert client.delete(f"/datasets/{did}", headers=v).status_code == 403
+    assert client.delete(f"/datasets/{did}", headers=h).status_code == 204
+    assert client.get(f"/datasets/{did}/summary", headers=h).status_code == 404

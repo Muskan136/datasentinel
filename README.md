@@ -29,6 +29,8 @@ Pipelines and models fail **silently**: a column goes null, a unit changes, a fe
 | **Incident workflow** | open → acknowledged → resolved, de-duplicated, with Slack-compatible webhook alerts for critical issues |
 | **Verified explanations** | an LLM (optional key) may only use numbers from the evidence, and the app checks every number it writes against that evidence |
 | **Live dashboard** | auto-refreshing, animated health gauge, batch-history strip, trend charts with incident markers, command palette (`Ctrl K`), light/dark theme, mobile tab bar |
+| **Bring your own data** | drag-and-drop CSV upload, a Python SDK, and long-lived API keys for pipelines |
+| **Operations** | "accept as new normal" baseline reset, incident export to CSV, per-dataset alert webhooks with a test button |
 | **Try-it simulator** | inject nine kinds of faults into a demo dataset and see them caught instantly |
 | **Roles & auth** | JWT login, scrypt-hashed passwords, admin / engineer / viewer, team management page |
 | **Privacy by design** | stores compact statistics per batch, never raw rows |
@@ -89,7 +91,13 @@ print([i["message"] for i in result["incidents"]])
 4. **Always on:** ping `<api>/health` every 5 minutes with UptimeRobot (free).
 
 ## Tests
-`cd backend && pytest -q` runs 21 tests: auth and roles, profiling, every check, the incident lifecycle and de-duplication, webhook safety, explainer grounding, the demo account's limits, and the simulator. CI also builds the frontend.
+`cd backend && pytest -q` runs 22 tests: auth and roles, profiling, every check, the incident lifecycle and de-duplication, webhook safety, explainer grounding, the demo account's limits, and the simulator. CI also builds the frontend.
+
+## Verify everything yourself
+`backend/verify_all.py` runs 69 end-to-end checks (accounts, every endpoint, every fault type, roles, API keys, demo limits, website pages) against any running instance and writes an HTML report:
+```bash
+python backend/verify_all.py https://datasentinel-9gp9.onrender.com --email you@example.com --password YOURPASS --web https://datasentinel-psi.vercel.app
+```
 
 ## Project structure
 ```

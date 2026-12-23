@@ -29,7 +29,7 @@ export default function Shell({ children }: { children: (me: Me) => ReactNode })
   const path = usePathname();
   useEffect(() => { api<Me>("/auth/me").then(setMe).catch(() => { window.location.href = "/login"; }); }, []);
   if (!me) return <div className="mx-auto max-w-6xl space-y-4 p-8"><Skeleton className="h-8 w-48" /><Skeleton className="h-40 w-full" /><Skeleton className="h-40 w-full" /></div>;
-  const tabs = [["/datasets", "Datasets"], ["/incidents", "Incidents"], ...(me.role === "admin" ? [["/team", "Team"]] : [])];
+  const tabs = [["/datasets", "Datasets"], ["/incidents", "Incidents"], ...(me.role === "admin" ? [["/team", "Team"]] : []), ["/settings", "Settings"]];
   const active = (h: string) => (h === "/datasets" ? path.startsWith("/datasets") : path === h);
   return (
     <>

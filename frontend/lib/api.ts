@@ -39,3 +39,25 @@ export type ColStat = { dtype: string; null_rate: number; n_unique: number; mean
 export type Batch = { id: number; created_at: string; row_count: number; profile: { columns: Record<string, ColStat> } };
 export type IngestResult = { batch: Batch; incidents: Incident[] };
 export type TeamUser = { id: number; email: string; role: string };
+
+export type ApiKey = { id: number; name: string; prefix: string; created_at: string; last_used_at: string | null };
+export const DEMO_EMAIL = "demo@datasentinel.app";
+
+export async function upload<T>(path: string, file: File): Promise<T> {
+  const body = new FormData();
+  body.append("file", file);
+  const token = getToken();
+  const res = await fetch(API + path, { method: "POST", body, headers: token ? { authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) { let d = res.statusText; try { const j = await res.json(); d = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch {} throw new Error(d); }
+  return res.json() as Promise<T>;
+}
+
+export async function download(path: string, filename: string) {
+  const token = getToken();
+  const res = await fetch(API + path, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) throw new Error(res.statusText);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}

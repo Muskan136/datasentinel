@@ -1,10 +1,8 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
-import { HeroPulse } from "@/components/ui";
+import DemoButton from "@/components/DemoButton";
 import { api, setToken } from "@/lib/api";
-
-const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL;
-const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD;
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -13,35 +11,30 @@ export default function Login() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function submit(e?: string, p?: string) {
+  async function submit() {
     setBusy(true); setErr("");
-    const body = JSON.stringify({ email: e ?? email, password: p ?? password });
+    const body = JSON.stringify({ email, password });
     try {
-      if (mode === "register" && !e) await api("/auth/register", { method: "POST", body });
+      if (mode === "register") await api("/auth/register", { method: "POST", body });
       const t = await api<{ access_token: string }>("/auth/login", { method: "POST", body });
       setToken(t.access_token);
       window.location.href = "/datasets";
     } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   }
-  const input = "w-full rounded border border-rule bg-surface px-3 py-2 text-sm";
+  const input = "mt-1 w-full rounded border border-rule bg-surface px-3 py-2 text-sm";
   return (
-    <main className="mx-auto grid min-h-screen max-w-5xl items-center gap-12 px-6 py-12 md:grid-cols-2">
-      <section>
-        <h1 className="text-4xl font-semibold leading-tight tracking-tight">Know when your data breaks before anyone else does.</h1>
-        <p className="mt-4 max-w-md leading-relaxed text-mute">DataSentinel checks every batch of data for missing columns, null spikes, volume drops and drift, then explains each problem using only measured evidence.</p>
-        <div className="mt-8 max-w-md"><HeroPulse /></div>
-      </section>
-      <section className="rounded-lg border border-rule bg-surface p-6">
-        <h2 className="text-lg font-semibold">{mode === "login" ? "Sign in" : "Create your account"}</h2>
-        <div className="mt-4 space-y-3">
-          <label className="block text-sm">Email<input className={`${input} mt-1`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <label className="block text-sm">Password<input className={`${input} mt-1`} type="password" placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} /></label>
-          {err && <p role="alert" className="text-sm text-crit">{err}</p>}
-          <button disabled={busy} onClick={() => submit()} className="w-full rounded bg-brand-solid py-2 font-medium text-white hover:opacity-90 disabled:opacity-50">{mode === "login" ? "Sign in" : "Create account"}</button>
-          {DEMO_EMAIL && DEMO_PASSWORD && <button disabled={busy} onClick={() => submit(DEMO_EMAIL, DEMO_PASSWORD)} className="w-full rounded border border-rule py-2 text-sm hover:bg-paper">Explore the demo (read-only)</button>}
-          <button className="w-full text-sm text-mute hover:text-ink" onClick={() => setMode(mode === "login" ? "register" : "login")}>{mode === "login" ? "No account? Register" : "Have an account? Sign in"}</button>
-        </div>
-      </section>
+    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6 py-12">
+      <Link href="/" className="mb-6 flex items-center gap-2 font-semibold"><span className="grid h-7 w-7 place-items-center rounded bg-brand-solid text-sm text-white">D</span>DataSentinel</Link>
+      <h1 className="text-2xl font-semibold tracking-tight">{mode === "login" ? "Sign in" : "Create your account"}</h1>
+      <form className="mt-5 space-y-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <label className="block text-sm">Email<input className={input} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="block text-sm">Password<input className={input} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        {mode === "register" && <p className="text-xs text-mute">At least 8 characters.</p>}
+        {err && <p role="alert" className="text-sm text-crit">{err}</p>}
+        <button disabled={busy} className="w-full rounded bg-brand-solid py-2.5 font-medium text-white hover:opacity-90 disabled:opacity-50">{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}</button>
+      </form>
+      <button className="mt-4 text-sm text-mute hover:text-ink" onClick={() => { setMode(mode === "login" ? "register" : "login"); setErr(""); }}>{mode === "login" ? "New here? Create an account" : "Already have an account? Sign in"}</button>
+      <div className="mt-6 border-t border-rule pt-5 text-sm text-mute">Just looking around? <DemoButton className="font-medium text-brand hover:underline">Open the live demo</DemoButton></div>
     </main>
   );
 }

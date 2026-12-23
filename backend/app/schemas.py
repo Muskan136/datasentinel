@@ -76,3 +76,24 @@ class IncidentUpdate(BaseModel):
 class IngestOut(BaseModel):
     batch: BatchOut
     incidents: list[IncidentOut]
+
+
+class DatasetPatch(BaseModel):
+    webhook_url: str | None = Field(default=None, max_length=500)
+
+
+class KeyIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class KeyOut(BaseModel):
+    id: int
+    name: str
+    prefix: str
+    created_at: datetime
+    last_used_at: datetime | None
+    model_config = {"from_attributes": True}
+
+
+class DatasetSettings(DatasetOut):
+    webhook_url: str | None = None      # only returned to the engineer who sets it, never in the public list

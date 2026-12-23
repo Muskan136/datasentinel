@@ -1,16 +1,17 @@
 """Tiny client for the DataSentinel API (stdlib only).
 
     from datasentinel import Client
-    c = Client("https://your-api", "you@x.com", "password")
+    c = Client("https://your-api", api_key="ds_...")      # or Client(url, "you@x.com", "password")
     c.send("orders", df)            # pandas DataFrame or list of dicts; dataset is created if missing
 """
 import json, urllib.error, urllib.request
 
 
 class Client:
-    def __init__(self, base_url, email, password):
+    def __init__(self, base_url, email=None, password=None, api_key=None):
+        """Use either an API key (Settings page) or an email and password."""
         self.base = base_url.rstrip("/")
-        self.token = self._call("POST", "/auth/login", {"email": email, "password": password}, auth=False)["access_token"]
+        self.token = api_key or self._call("POST", "/auth/login", {"email": email, "password": password}, auth=False)["access_token"]
 
     def _call(self, method, path, body=None, auth=True):
         req = urllib.request.Request(self.base + path, method=method, data=json.dumps(body).encode() if body is not None else None,

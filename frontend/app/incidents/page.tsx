@@ -2,20 +2,25 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import IncidentList from "@/components/Incidents";
 import Shell, { sevBadge } from "@/components/Shell";
-import { api, type Incident, type Me } from "@/lib/api";
+import { useToast } from "@/components/ui";
+import { api, download, type Incident, type Me } from "@/lib/api";
 
 function Inner({ me }: { me: Me }) {
   const [items, setItems] = useState<Incident[]>([]);
   const [status, setStatus] = useState("open");
   const [sev, setSev] = useState("all");
   const [q, setQ] = useState("");
+  const toast = useToast();
   const load = useCallback(() => api<Incident[]>(`/incidents${status === "all" ? "" : `?status=${status}`}`).then(setItems), [status]);
   useEffect(() => { load(); }, [load]);
   const counts = useMemo(() => ({ all: items.length, critical: items.filter((i) => i.severity === "critical").length, warning: items.filter((i) => i.severity === "warning").length, info: items.filter((i) => i.severity === "info").length }), [items]);
   const shown = items.filter((i) => (sev === "all" || i.severity === sev) && (!q || `${i.message} ${i.check} ${i.column ?? ""}`.toLowerCase().includes(q.toLowerCase())));
   return (
     <>
-      <h1 className="mb-4 text-2xl font-semibold tracking-tight">Incidents</h1>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Incidents</h1>
+        <button onClick={() => download(`/export/incidents.csv${status === "all" ? "" : `?status=${status}`}`, "incidents.csv").then(() => toast("Downloaded incidents.csv", "ok")).catch((e) => toast(e.message, "error"))} className="rounded border border-rule bg-surface px-3 py-1.5 text-sm hover:bg-paper">Export CSV</button>
+      </div>
       <div className="mb-5 flex flex-wrap items-center gap-2">
         {(["all", "critical", "warning", "info"] as const).map((s) => (
           <button key={s} onClick={() => setSev(s)} aria-pressed={sev === s}

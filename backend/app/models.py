@@ -25,6 +25,7 @@ class Dataset(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     reference: Mapped[dict | None] = mapped_column(JSON, nullable=True)      # set from the first batch
     webhook_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    baseline_batch_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # batches up to this id are ignored after a reset
     batches: Mapped[list["Batch"]] = relationship(back_populates="dataset", cascade="all, delete-orphan")
 
 
@@ -54,3 +55,14 @@ class Incident(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
     handled_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+
+class ApiKey(Base):
+    __tablename__ = "api_keys"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    prefix: Mapped[str] = mapped_column(String(12))
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

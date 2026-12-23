@@ -29,6 +29,7 @@ export default function Palette({ admin }: { admin: boolean }) {
   const items: Item[] = useMemo(() => [
     { label: "Go to Datasets", hint: "page", run: () => router.push("/datasets") },
     { label: "Go to Incidents", hint: "page", run: () => router.push("/incidents") },
+    { label: "Go to Settings and API keys", hint: "page", run: () => router.push("/settings") },
     ...(admin ? [{ label: "Go to Team", hint: "page", run: () => router.push("/team") }] : []),
     ...ds.map((d) => ({ label: `Open ${d.name}`, hint: "dataset", run: () => router.push(`/datasets/${d.id}`) })),
     { label: "Switch light / dark theme", hint: "action", run: toggleTheme },

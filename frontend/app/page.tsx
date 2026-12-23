@@ -48,7 +48,7 @@ export default function Landing() {
 
         <section className="border-y border-rule bg-surface" aria-label="Results">
           <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-8 text-center sm:px-8 md:grid-cols-4">
-            {[["93.5%", "of injected faults detected"], ["0 / 1,418", "false alarms on clean batches"], ["6", "independent checks"], ["21", "automated tests"]].map(([n, l]) => (
+            {[["93.5%", "of injected faults detected"], ["0 / 1,418", "false alarms on clean batches"], ["6", "independent checks"], ["22", "automated tests"]].map(([n, l]) => (
               <div key={l}><dt className="num text-3xl font-semibold">{n}</dt><dd className="mt-1 text-sm text-mute">{l}</dd></div>
             ))}
           </dl>
