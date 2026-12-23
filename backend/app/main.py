@@ -12,6 +12,7 @@ from .alerts import send_webhook
 from .checks import SEV_RANK, Finding, check_freshness, evaluate
 from .db import Base, SessionLocal, engine, get_db
 from .explain import explain
+from .migrate import ensure_columns
 from .models import ApiKey, Batch, Dataset, Incident, User, now
 from .profiler import build_reference, profile_records
 from .schemas import (BatchIn, BatchOut, Credentials, DatasetIn, DatasetOut, DatasetPatch, DatasetSettings, IncidentOut, IncidentUpdate,
@@ -59,6 +60,7 @@ def _freshness_sweep():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
+    ensure_columns(engine)
     task = None
     interval = int(os.getenv("FRESHNESS_INTERVAL_SECONDS", "0"))
     if interval > 0:
