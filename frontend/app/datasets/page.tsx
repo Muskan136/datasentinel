@@ -30,7 +30,7 @@ function Overview({ me }: { me: Me }) {
         {canEdit && (
           <div className="flex flex-wrap gap-2">
             <input aria-label="Dataset name" className="rounded border border-rule bg-surface px-3 py-2 text-sm" placeholder="New dataset name" value={name} onChange={(e) => setName(e.target.value)} />
-            <button className="rounded bg-brand-solid px-3 py-2 text-sm font-medium text-white hover:opacity-90" onClick={() => act(async () => { await api("/datasets", { method: "POST", body: JSON.stringify({ name }) }); setName(""); }, "Dataset added")}>Add dataset</button>
+            <button disabled={name.trim().length < 2} className="rounded bg-brand-solid px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50" onClick={() => act(async () => { await api("/datasets", { method: "POST", body: JSON.stringify({ name }) }); setName(""); }, "Dataset added")}>Add dataset</button>
             {me.role === "admin" && <button className="rounded border border-rule bg-surface px-3 py-2 text-sm hover:bg-paper" onClick={() => act(() => api("/admin/seed-demo", { method: "POST" }), "Demo data loaded")}>Load demo data</button>}
           </div>
         )}

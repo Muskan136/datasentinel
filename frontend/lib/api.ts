@@ -17,6 +17,19 @@ export type Me = { id: number; email: string; role: "admin" | "engineer" | "view
 export const getToken = () => (typeof window === "undefined" ? null : localStorage.getItem("ds_token"));
 export const setToken = (t: string | null) => (t ? localStorage.setItem("ds_token", t) : localStorage.removeItem("ds_token"));
 
+
+function explain(detail: unknown, fallback: string): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail) && detail.length) {            // FastAPI validation errors: [{loc, msg, ...}]
+    return detail.map((d: { loc?: string[]; msg?: string; ctx?: { min_length?: number } }) => {
+      const field = (d.loc ?? []).filter((x) => x !== "body").join(" ") || "input";
+      if (d.msg?.includes("at least") && d.ctx?.min_length) return `Please fill in ${field} (at least ${d.ctx.min_length} characters).`;
+      return `${field}: ${d.msg ?? "invalid value"}`;
+    }).join(" ");
+  }
+  return fallback;
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getToken();
   const res = await fetch(API + path, {
@@ -29,7 +42,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (!res.ok) {
     let detail = res.statusText;
-    try { const j = await res.json(); detail = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch {}
+    try { const j = await res.json(); detail = explain(j.detail, res.statusText); } catch {}
     throw new Error(detail);
   }
   return res.json() as Promise<T>;
@@ -48,7 +61,7 @@ export async function upload<T>(path: string, file: File): Promise<T> {
   body.append("file", file);
   const token = getToken();
   const res = await fetch(API + path, { method: "POST", body, headers: token ? { authorization: `Bearer ${token}` } : {} });
-  if (!res.ok) { let d = res.statusText; try { const j = await res.json(); d = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch {} throw new Error(d); }
+  if (!res.ok) { let d = res.statusText; try { const j = await res.json(); d = explain(j.detail, res.statusText); } catch {} throw new Error(d); }
   return res.json() as Promise<T>;
 }
 
