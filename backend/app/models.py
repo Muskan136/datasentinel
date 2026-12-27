@@ -25,6 +25,7 @@ class Dataset(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     reference: Mapped[dict | None] = mapped_column(JSON, nullable=True)      # set from the first batch
     webhook_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    clean_streak: Mapped[int] = mapped_column(Integer, default=0)       # consecutive clean batches (drives auto-resolve)
     baseline_batch_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # batches up to this id are ignored after a reset
     batches: Mapped[list["Batch"]] = relationship(back_populates="dataset", cascade="all, delete-orphan")
 
@@ -50,6 +51,7 @@ class Incident(Base):
     message: Mapped[str] = mapped_column(Text)
     evidence: Mapped[dict] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(String(15), default="open", index=True)  # open | acknowledged | resolved
+    auto_resolved: Mapped[bool] = mapped_column(Boolean, default=False)
     occurrences: Mapped[int] = mapped_column(Integer, default=1)
     explanation: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

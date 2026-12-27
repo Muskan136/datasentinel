@@ -3,7 +3,7 @@ export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 export type Incident = {
   id: number; dataset_id: number; batch_id: number | null; check: string; severity: "critical" | "warning" | "info";
   column: string | null; message: string; evidence: Record<string, unknown>; status: "open" | "acknowledged" | "resolved";
-  occurrences: number; explanation: { text: string; source: string; grounded: boolean; ungrounded_numbers: string[] } | null;
+  occurrences: number; auto_resolved?: boolean; explanation: { text: string; source: string; grounded: boolean; ungrounded_numbers: string[] } | null;
   created_at: string; updated_at: string;
 };
 export type Dataset = { id: number; name: string; created_at: string };
@@ -61,3 +61,7 @@ export async function download(path: string, filename: string) {
   a.href = url; a.download = filename; a.click();
   URL.revokeObjectURL(url);
 }
+
+export type Overview = Omit<Summary, "series">;
+export type Analytics = { days: number; total: number; open: number; auto_resolved: number; mttr_minutes: number | null; by_check: Record<string, number>; by_severity: Record<string, number>; top_columns: { column: string; incidents: number }[]; daily: { date: string; incidents: number; batches: number }[] };
+export type AskResult = { answer: string; grounded: boolean; ungrounded_numbers: string[] };

@@ -4,6 +4,29 @@ import Shell, { ago } from "@/components/Shell";
 import { useToast } from "@/components/ui";
 import { api, API, DEMO_EMAIL, type ApiKey, type Me } from "@/lib/api";
 
+function PasswordCard({ disabled }: { disabled: boolean }) {
+  const [cur, setCur] = useState("");
+  const [next, setNext] = useState("");
+  const toast = useToast();
+  const input = "w-full rounded border border-rule bg-surface px-3 py-2 text-sm";
+  async function save() {
+    try { await api("/auth/password", { method: "POST", body: JSON.stringify({ current_password: cur, new_password: next }) }); toast("Password changed", "ok"); setCur(""); setNext(""); }
+    catch (e) { toast((e as Error).message, "error"); }
+  }
+  return (
+    <section className="mt-6 rounded-md border border-rule bg-surface p-4">
+      <h2 className="text-lg font-semibold">Change password</h2>
+      {disabled ? <p className="mt-1 text-sm text-mute">The demo account cannot change its password.</p> : (
+        <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
+          <input aria-label="Current password" type="password" autoComplete="current-password" placeholder="Current password" className={input} value={cur} onChange={(e) => setCur(e.target.value)} />
+          <input aria-label="New password" type="password" autoComplete="new-password" placeholder="New password (8+, letter and number)" className={input} value={next} onChange={(e) => setNext(e.target.value)} />
+          <button disabled={!cur || next.length < 8} className="rounded bg-brand-solid px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50">Update password</button>
+        </form>
+      )}
+    </section>
+  );
+}
+
 function Inner({ me }: { me: Me }) {
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [name, setName] = useState("");
@@ -41,6 +64,7 @@ function Inner({ me }: { me: Me }) {
           ))}
         </ul>
       </section>
+      <PasswordCard disabled={isDemo} />
       <section className="mt-6 rounded-md border border-rule bg-surface p-4">
         <h2 className="text-lg font-semibold">Use it from Python</h2>
         <pre className="mt-3 overflow-x-auto rounded bg-paper p-3 text-xs">{snippet}</pre>

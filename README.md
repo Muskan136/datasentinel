@@ -31,6 +31,9 @@ Pipelines and models fail **silently**: a column goes null, a unit changes, a fe
 | **Live dashboard** | auto-refreshing, animated health gauge, batch-history strip, trend charts with incident markers, command palette (`Ctrl K`), light/dark theme, mobile tab bar |
 | **Bring your own data** | drag-and-drop CSV upload, a Python SDK, and long-lived API keys for pipelines |
 | **Operations** | "accept as new normal" baseline reset, incident export to CSV, per-dataset alert webhooks with a test button |
+| **Analytics** | incidents per day, which checks fire most, most affected columns, average time to resolve |
+| **AI that never fakes it** | "Ask about this dataset" answers from measured data and verifies every number; it is switched off, and says so, until you set `ANTHROPIC_API_KEY` |
+| **Automation** | incidents auto-resolve after 3 clean batches; scheduled freshness sweeps; webhook alerts |
 | **Try-it simulator** | inject nine kinds of faults into a demo dataset and see them caught instantly |
 | **Roles & auth** | JWT login, scrypt-hashed passwords, admin / engineer / viewer, team management page |
 | **Privacy by design** | stores compact statistics per batch, never raw rows |
@@ -91,10 +94,10 @@ print([i["message"] for i in result["incidents"]])
 4. **Always on:** ping `<api>/health` every 5 minutes with UptimeRobot (free).
 
 ## Tests
-`cd backend && pytest -q` runs 22 tests: auth and roles, profiling, every check, the incident lifecycle and de-duplication, webhook safety, explainer grounding, the demo account's limits, and the simulator. CI also builds the frontend.
+`cd backend && pytest -q` runs 40 tests: auth and roles, profiling, every check, the incident lifecycle, auto-resolve, analytics, rate limiting, the webhook safety guard, password rules, explainer and Ask-AI grounding, migrations, and the demo account's limits. CI also builds the frontend.
 
 ## Verify everything yourself
-`backend/verify_all.py` runs 69 end-to-end checks (accounts, every endpoint, every fault type, roles, API keys, demo limits, website pages) against any running instance and writes an HTML report:
+`backend/verify_all.py` runs 70 end-to-end checks (accounts, every endpoint, every fault type, roles, API keys, demo limits, website pages) against any running instance and writes an HTML report:
 ```bash
 python backend/verify_all.py https://datasentinel-9gp9.onrender.com --email you@example.com --password YOURPASS --web https://datasentinel-psi.vercel.app
 ```
@@ -109,10 +112,17 @@ frontend/components/ Shell, Palette (Ctrl K), Simulator, Batches, Incidents, ui 
 sdk/                datasentinel.py
 ```
 
+## Documentation
+- [Architecture](docs/ARCHITECTURE.md) · [API reference](docs/API.md) (generated from the code) · [Audit: problems found and fixed](docs/AUDIT.md) · [Security](SECURITY.md)
+- [Project report (PDF)](docs/DataSentinel-Project-Report.pdf): architecture, features, technology and real-world uses
+
 ## Roadmap
 - [x] Auth, ingestion, profiling, six checks, incidents, alerts, verified explainer
 - [x] Live dashboard, simulator, team management, public demo
-- [ ] Reference reset and per-column thresholds
+- [x] Reference reset ("accept as new normal"), API keys, CSV upload, analytics, auto-resolve
+- [ ] Per-column thresholds and scheduled data-source connectors
+- [ ] HTTP-only cookie sessions through a same-origin proxy, and a Content-Security-Policy
+- [ ] Alembic migrations and a shared rate-limit store
 - [ ] Dense-embedding drift for text columns
 - [ ] Email alerts and scheduled digests
 

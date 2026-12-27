@@ -34,6 +34,8 @@ body { background: var(--color-paper); color: var(--color-ink); font-family: var
 @keyframes pulse-dot { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ok) 55%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
 @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 @keyframes cell-in { from { opacity: 0; transform: translateY(6px) scale(.7); } to { opacity: 1; transform: none; } }
+.aurora { background: radial-gradient(60rem 28rem at 15% -10%, color-mix(in srgb, var(--color-brand) 16%, transparent), transparent 60%), radial-gradient(45rem 24rem at 95% 5%, color-mix(in srgb, var(--color-ok) 12%, transparent), transparent 60%); }
+.grid-bg { background-image: linear-gradient(var(--color-rule) 1px, transparent 1px), linear-gradient(90deg, var(--color-rule) 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%); opacity: .45; }
 .live-dot { animation: pulse-dot 1.6s infinite; }
 .skeleton { background: linear-gradient(90deg, var(--color-rule) 25%, color-mix(in srgb, var(--color-rule) 40%, var(--color-surface)) 50%, var(--color-rule) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 6px; }
 .cell-in { animation: cell-in .4s both; }

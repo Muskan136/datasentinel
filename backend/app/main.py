@@ -1,25 +1,43 @@
-import asyncio, csv, io, json, os, secrets
+import asyncio, collections, csv, io, json, os, secrets
+from datetime import timedelta, timezone
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from . import config
-from .alerts import send_webhook
+from . import ai as ai_mod
+from .alerts import check_webhook_url, send_webhook
+from .ratelimit import limit
 from .checks import SEV_RANK, Finding, check_freshness, evaluate
 from .db import Base, SessionLocal, engine, get_db
 from .explain import explain
 from .migrate import ensure_columns
 from .models import ApiKey, Batch, Dataset, Incident, User, now
 from .profiler import build_reference, profile_records
-from .schemas import (BatchIn, BatchOut, Credentials, DatasetIn, DatasetOut, DatasetPatch, DatasetSettings, IncidentOut, IncidentUpdate,
+from .schemas import (BatchIn, BatchOut, Credentials, AskIn, DatasetIn, DatasetOut, DatasetPatch, DatasetSettings, NewAccount, PasswordChange, IncidentOut, IncidentUpdate,
                       IngestOut, KeyIn, KeyOut, Token, UserOut)
 from .security import current_user, hash_key, hash_password, make_token, require_role, verify_password
 
 PENALTY = {"critical": 30, "warning": 10, "info": 3}
+
+
+def health_score(counts: dict[str, int]) -> int:
+    """100 with no open incidents; each open incident lowers it, with diminishing returns (never a harsh cliff to 0)."""
+    penalty = sum(PENALTY[k] * n for k, n in counts.items())
+    return round(100 * 40 / (40 + penalty))
+
+
+def get_client():
+    """The LLM client, or None when no API key is configured. A separate function so tests can replace it."""
+    if not os.getenv("ANTHROPIC_API_KEY"):
+        return None
+    import anthropic
+    return anthropic.Anthropic()
 DEMO_EMAIL = "demo@datasentinel.app"
 
 
@@ -76,6 +94,19 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="DataSentinel API", version="1.0.0", lifespan=lifespan,
               description="Data & ML monitoring: ingest batches, profile them, detect schema/null/volume/drift/freshness problems, explain incidents.")
+@app.middleware("http")
+async def guard(request, call_next):
+    cl = request.headers.get("content-length")
+    if cl and cl.isdigit() and int(cl) > config.MAX_BODY_BYTES:
+        return JSONResponse({"detail": "Request body too large"}, status_code=413)
+    resp = await call_next(request)
+    resp.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+                         "Permissions-Policy": "camera=(), microphone=(), geolocation=()"})
+    if request.url.path.startswith(("/auth", "/api-keys", "/users")):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 app.add_middleware(CORSMiddleware, allow_origins=[o for o in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if o],
                    allow_origin_regex=r"https://datasentinel[a-z0-9-]*\.vercel\.app", allow_methods=["*"], allow_headers=["*"])
 
@@ -86,8 +117,8 @@ def health():
 
 
 # ---------- auth ----------
-@app.post("/auth/register", response_model=UserOut, status_code=201)
-def register(body: Credentials, db: Session = Depends(get_db)):
+@app.post("/auth/register", response_model=UserOut, status_code=201, dependencies=[Depends(limit("register", 8, 3600))])
+def register(body: NewAccount, db: Session = Depends(get_db)):
     first = db.scalar(select(User.id).where(User.email != DEMO_EMAIL).limit(1)) is None
     user = User(email=body.email, password_hash=hash_password(body.password), role="admin" if first else "viewer")
     db.add(user)
@@ -99,12 +130,22 @@ def register(body: Credentials, db: Session = Depends(get_db)):
     return user
 
 
-@app.post("/auth/login", response_model=Token)
+@app.post("/auth/login", response_model=Token, dependencies=[Depends(limit("login", 12, 60))])
 def login(body: Credentials, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == body.email))
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(401, "Wrong email or password")
     return Token(access_token=make_token(user))
+
+
+@app.post("/auth/password")
+def change_password(body: PasswordChange, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    deny_demo(user)
+    if not verify_password(body.current_password, user.password_hash):
+        raise HTTPException(400, "Current password is wrong")
+    user.password_hash = hash_password(body.new_password)
+    db.commit()
+    return {"changed": True}
 
 
 @app.get("/auth/me", response_model=UserOut)
@@ -130,6 +171,14 @@ def set_role(user_id: int, role: str, db: Session = Depends(get_db), _: User = D
 
 
 # ---------- datasets ----------
+def _check_hook(url: str | None):
+    if url and url.strip():
+        try:
+            check_webhook_url(url.strip())
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+
+
 def _get_ds(db: Session, dataset_id: int) -> Dataset:
     ds = db.get(Dataset, dataset_id)
     if not ds:
@@ -140,6 +189,7 @@ def _get_ds(db: Session, dataset_id: int) -> Dataset:
 @app.post("/datasets", response_model=DatasetOut, status_code=201)
 def create_dataset(body: DatasetIn, db: Session = Depends(get_db), user: User = Depends(require_role("admin", "engineer"))):
     deny_demo(user)
+    _check_hook(body.webhook_url)
     ds = Dataset(name=body.name.strip(), owner_id=user.id, webhook_url=body.webhook_url)
     db.add(ds)
     try:
@@ -169,7 +219,13 @@ def ingest_records(db: Session, ds: Dataset, records: list[dict]) -> tuple[Batch
     batch = Batch(dataset_id=ds.id, row_count=prof["row_count"], profile=prof)
     db.add(batch)
     db.flush()
-    return batch, record_findings(db, ds, batch, findings)
+    incidents = record_findings(db, ds, batch, findings)
+    ds.clean_streak = 0 if findings else (ds.clean_streak or 0) + 1
+    if not findings and ds.clean_streak >= config.AUTO_RESOLVE_AFTER:       # automation: the problem went away on its own
+        for inc in db.scalars(select(Incident).where(Incident.dataset_id == ds.id, Incident.status != "resolved")).all():
+            inc.status, inc.auto_resolved = "resolved", True
+    db.commit()
+    return batch, incidents
 
 
 @app.post("/datasets/{dataset_id}/batches", response_model=IngestOut, status_code=201)
@@ -227,7 +283,7 @@ def seed_demo(db: Session = Depends(get_db), user: User = Depends(require_role("
     return {"dataset_id": ds.id, "batches": 30}
 
 
-@app.post("/auth/demo", response_model=Token)
+@app.post("/auth/demo", response_model=Token, dependencies=[Depends(limit("demo", 30, 60))])
 def demo_login(db: Session = Depends(get_db)):
     """One-click public demo: a shared engineer account that can explore and inject faults but cannot create datasets or ingest real data."""
     user = db.scalar(select(User).where(User.email == DEMO_EMAIL))
@@ -264,7 +320,7 @@ def summary(dataset_id: int, db: Session = Depends(get_db), _: User = Depends(cu
     batches = db.scalars(select(Batch).where(Batch.dataset_id == ds.id).order_by(Batch.id.desc()).limit(60)).all()[::-1]
     open_inc = db.scalars(select(Incident).where(Incident.dataset_id == ds.id, Incident.status != "resolved")).all()
     counts = {s: sum(1 for i in open_inc if i.severity == s) for s in PENALTY}
-    health = max(0, 100 - sum(PENALTY[i.severity] for i in open_inc))
+    health = health_score(counts)
     series = [{"batch_id": b.id, "created_at": b.created_at.isoformat(), "row_count": b.row_count,
                "null_rates": {c: v["null_rate"] for c, v in b.profile["columns"].items()},
                "psi": {c: v["psi"] for c, v in b.profile["columns"].items() if "psi" in v}} for b in batches]
@@ -311,6 +367,7 @@ def reset_baseline(dataset_id: int, db: Session = Depends(get_db), user: User = 
 @app.patch("/datasets/{dataset_id}", response_model=DatasetSettings)
 def update_dataset(dataset_id: int, body: DatasetPatch, db: Session = Depends(get_db), user: User = Depends(require_role("admin", "engineer"))):
     deny_demo(user)
+    _check_hook(body.webhook_url)
     ds = _get_ds(db, dataset_id)
     ds.webhook_url = (body.webhook_url or "").strip() or None
     db.commit()
@@ -357,6 +414,70 @@ def delete_key(key_id: int, db: Session = Depends(get_db), user: User = Depends(
     db.delete(key)
     db.commit()
     return Response(status_code=204)
+
+
+def _utc(dt):
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+@app.get("/overview")
+def overview(db: Session = Depends(get_db), _: User = Depends(current_user)):
+    """All datasets with health in three queries (the dashboard used to make one request per dataset)."""
+    inc = collections.defaultdict(lambda: {"critical": 0, "warning": 0, "info": 0})
+    for ds_id, sev, n in db.execute(select(Incident.dataset_id, Incident.severity, func.count()).where(Incident.status != "resolved")
+                                    .group_by(Incident.dataset_id, Incident.severity)).all():
+        inc[ds_id][sev] = n
+    stats = {r[0]: (r[1], r[2]) for r in db.execute(select(Batch.dataset_id, func.count(), func.max(Batch.created_at)).group_by(Batch.dataset_id)).all()}
+    out = []
+    for d in db.scalars(select(Dataset).order_by(Dataset.id)).all():
+        n, last = stats.get(d.id, (0, None))
+        out.append({"dataset": {"id": d.id, "name": d.name}, "health": health_score(inc[d.id]), "open_incidents": dict(inc[d.id]),
+                    "batches": n, "last_batch_at": last.isoformat() if last else None})
+    return sorted(out, key=lambda r: r["health"])
+
+
+@app.get("/analytics")
+def analytics(days: int = 30, dataset_id: int | None = None, db: Session = Depends(get_db), _: User = Depends(current_user)):
+    days = max(1, min(days, 180))
+    since = now() - timedelta(days=days)
+    q = select(Incident).where(Incident.created_at >= since)
+    bq = select(Batch.created_at).where(Batch.created_at >= since)
+    if dataset_id:
+        q, bq = q.where(Incident.dataset_id == dataset_id), bq.where(Batch.dataset_id == dataset_id)
+    incs = db.scalars(q).all()
+    day_keys = [(since + timedelta(days=i + 1)).date().isoformat() for i in range(days)]
+    created = collections.Counter(_utc(i.created_at).date().isoformat() for i in incs)
+    batches = collections.Counter(_utc(t).date().isoformat() for (t,) in db.execute(bq))
+    fix_min = [(_utc(i.updated_at) - _utc(i.created_at)).total_seconds() / 60 for i in incs if i.status == "resolved" and not i.auto_resolved]
+    return {
+        "days": days, "total": len(incs), "open": sum(1 for i in incs if i.status != "resolved"),
+        "auto_resolved": sum(1 for i in incs if i.auto_resolved),
+        "mttr_minutes": round(sum(fix_min) / len(fix_min), 1) if fix_min else None,
+        "by_check": dict(collections.Counter(i.check for i in incs)),
+        "by_severity": dict(collections.Counter(i.severity for i in incs)),
+        "top_columns": [{"column": c, "incidents": n} for c, n in collections.Counter(i.column for i in incs if i.column).most_common(5)],
+        "daily": [{"date": k, "incidents": created.get(k, 0), "batches": batches.get(k, 0)} for k in day_keys],
+    }
+
+
+@app.get("/ai/status")
+def ai_status(_: User = Depends(current_user)):
+    return {"enabled": bool(os.getenv("ANTHROPIC_API_KEY"))}
+
+
+@app.post("/datasets/{dataset_id}/ask", dependencies=[Depends(limit("ask", 10, 60))])
+def ask_dataset(dataset_id: int, body: AskIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    deny_demo(user)
+    client = get_client()
+    if client is None:
+        raise HTTPException(503, "AI answers are turned off: the server has no ANTHROPIC_API_KEY configured.")
+    s = summary(dataset_id, db, user)
+    incs = db.scalars(select(Incident).where(Incident.dataset_id == dataset_id).order_by(Incident.updated_at.desc()).limit(20)).all()
+    ctx = ai_mod.build_context(s, [IncidentOut.model_validate(i).model_dump(mode="json") for i in incs])
+    try:
+        return ai_mod.ask(body.question, ctx, client)
+    except Exception:
+        raise HTTPException(502, "The AI service did not answer. Try again in a moment.")
 
 
 # ---------- incidents ----------

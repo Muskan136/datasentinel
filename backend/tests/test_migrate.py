@@ -10,7 +10,7 @@ def test_old_database_gets_new_column():
     c.execute("INSERT INTO datasets (id, name, owner_id) VALUES (1, 'orders-demo', 1)")
     c.commit(); c.close()
     eng = create_engine(f"sqlite:///{path}")
-    assert ensure_columns(eng) == ["datasets.baseline_batch_id"]
+    assert ensure_columns(eng) == ["datasets.baseline_batch_id", "datasets.clean_streak"]
     assert "baseline_batch_id" in {c["name"] for c in inspect(eng).get_columns("datasets")}
     assert ensure_columns(eng) == []                         # idempotent
     with eng.connect() as conn:

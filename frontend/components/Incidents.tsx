@@ -24,7 +24,7 @@ export default function IncidentList({ items, me, onChange }: { items: Incident[
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className={`rounded border px-2 py-0.5 font-medium capitalize ${sevBadge[i.severity]}`}>{i.severity}</span>
               <span className="rounded bg-paper px-2 py-0.5 text-ink">{i.check}{i.column ? `: ${i.column}` : ""}</span>
-              <span className="text-mute">{i.status} · seen {i.occurrences}× · updated {ago(i.updated_at)}</span>
+              <span className="text-mute">{i.auto_resolved ? "auto-resolved after clean batches" : i.status} · seen {i.occurrences}× · updated {ago(i.updated_at)}</span>
             </div>
             <h3 className="mt-2 text-base font-semibold">{i.message}</h3>
             {i.explanation && (

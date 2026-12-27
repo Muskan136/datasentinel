@@ -32,7 +32,8 @@ export default function Landing() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-8 md:grid-cols-2 md:py-20">
+        <div className="aurora relative overflow-hidden"><div className="grid-bg pointer-events-none absolute inset-0" aria-hidden />
+        <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-8 md:grid-cols-2 md:py-20">
           <div>
             <p className="mb-3 inline-block rounded-full border border-rule bg-surface px-3 py-1 text-xs text-mute">Data and ML monitoring platform</p>
             <h1 className="text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">Know when your data breaks before anyone else does.</h1>
@@ -44,11 +45,11 @@ export default function Landing() {
             <p className="mt-3 text-sm text-mute">No sign-up. The demo lets you inject faults and watch them get caught.</p>
           </div>
           <HeroPulse />
-        </section>
+        </section></div>
 
         <section className="border-y border-rule bg-surface" aria-label="Results">
           <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-8 text-center sm:px-8 md:grid-cols-4">
-            {[["93.5%", "of injected faults detected"], ["0 / 1,418", "false alarms on clean batches"], ["6", "independent checks"], ["22", "automated tests"]].map(([n, l]) => (
+            {[["93.5%", "of injected faults detected"], ["0 / 1,418", "false alarms on clean batches"], ["6", "independent checks"], ["70", "end-to-end checks"]].map(([n, l]) => (
               <div key={l}><dt className="num text-3xl font-semibold">{n}</dt><dd className="mt-1 text-sm text-mute">{l}</dd></div>
             ))}
           </dl>

@@ -63,6 +63,7 @@ class IncidentOut(BaseModel):
     evidence: dict
     status: str
     occurrences: int
+    auto_resolved: bool = False
     explanation: dict | None
     created_at: datetime
     updated_at: datetime
@@ -97,3 +98,30 @@ class KeyOut(BaseModel):
 
 class DatasetSettings(DatasetOut):
     webhook_url: str | None = None      # only returned to the engineer who sets it, never in the public list
+
+
+def _strong(v: str) -> str:
+    if len(v) < 8 or not any(c.isalpha() for c in v) or not any(c.isdigit() for c in v):
+        raise ValueError("password needs at least 8 characters including a letter and a number")
+    return v
+
+
+class NewAccount(Credentials):
+    @field_validator("password")
+    @classmethod
+    def _pw(cls, v):
+        return _strong(v)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def _pw(cls, v):
+        return _strong(v)
+
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=3, max_length=400)

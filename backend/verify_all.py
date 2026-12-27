@@ -78,11 +78,20 @@ vmail = f"verify-viewer-{uid}@example.com"
 s, d = call("POST", "/auth/register", {"email": vmail, "password": "password123"}); check("Register a new account", s == 201, f"{s} {d}")
 check("A normal sign-up starts as a viewer", isinstance(d, dict) and d.get("role") == "viewer", d)
 s, _ = call("POST", "/auth/register", {"email": vmail, "password": "password123"}); check("Duplicate email is rejected (409)", s == 409, s)
-s, _ = call("POST", "/auth/register", {"email": "bad", "password": "x"}); check("Weak or invalid input is rejected (422)", s == 422, s)
+s, _ = call("POST", "/auth/register", {"email": "bad", "password": "x"}); check("Invalid input is rejected (422)", s == 422, s)
+s, _ = call("POST", "/auth/register", {"email": f"weak-{uid}@example.com", "password": "12345678"}); check("Weak password (no letter) is rejected (422)", s == 422, s)
 s, d = call("POST", "/auth/login", {"email": vmail, "password": "password123"}); vtok = d.get("access_token") if s == 200 else None
 check("Login returns a token", bool(vtok), s)
 s, _ = call("POST", "/auth/login", {"email": vmail, "password": "wrongpass1"}); check("Wrong password is rejected (401)", s == 401, s)
 s, d = call("GET", "/auth/me", token=vtok); check("GET /auth/me returns the account", s == 200 and d["email"] == vmail, s)
+try:
+    hdr = urllib.request.urlopen(API + "/health", timeout=60).headers
+    check("Security headers are sent (nosniff, frame deny)", hdr.get("X-Content-Type-Options") == "nosniff" and hdr.get("X-Frame-Options") == "DENY", dict(hdr))
+except Exception as e:
+    check("Security headers are sent (nosniff, frame deny)", False, e)
+s, _ = call("POST", "/auth/password", {"current_password": "password123", "new_password": "newpass456"}, vtok); check("Change password", s == 200, s)
+s, _ = call("POST", "/auth/login", {"email": vmail, "password": "password123"}); check("Old password no longer works", s == 401, s)
+s, d = call("POST", "/auth/login", {"email": vmail, "password": "newpass456"}); vtok = d.get("access_token", vtok); check("New password works", s == 200, s)
 s, _ = call("GET", "/datasets"); check("Protected route without a token is rejected (401)", s == 401, s)
 s, _ = call("GET", "/datasets", token="junk"); check("Invalid token is rejected (401)", s == 401, s)
 
@@ -135,7 +144,7 @@ if atok:
     s, d = call("GET", f"/export/incidents.csv?dataset_id={did}", token=atok, raw=True); check("Export incidents as CSV", s == 200 and d.startswith("id,dataset_id"), s)
 
     section = "Settings, keys and baselines"
-    s, d = call("PATCH", f"/datasets/{did}", {"webhook_url": "http://127.0.0.1:9/hook"}, atok); check("Save an alert webhook", s == 200 and d["webhook_url"], s)
+    s, d = call("PATCH", f"/datasets/{did}", {"webhook_url": "http://127.0.0.1:9/hook"}, atok); check("Internal webhook addresses are rejected (SSRF guard)", s == 422, f"{s} {d}")
     s, d = call("POST", f"/datasets/{did}/test-alert", token=atok); check("Test alert never crashes (reports delivery result)", s == 200 and d["sent"] in (True, False), s)
     s, d = call("POST", "/api-keys", {"name": f"verify-{uid}"}, atok); key = d.get("key") if s == 200 else None; kid = d.get("id") if s == 200 else None
     check("Create an API key", bool(key and key.startswith("ds_")), s)
@@ -145,6 +154,25 @@ if atok:
     s, _ = call("GET", "/auth/me", token=key); check("Revoked key stops working (401)", s == 401, s)
     s, d = call("POST", f"/datasets/{did}/reset-baseline", token=atok); check("Reset baseline ('new normal') resolves open incidents", s == 200 and "resolved_incidents" in d, s)
     s, d = call("POST", f"/datasets/{did}/batches", {"records": batch("unit_change")}, atok); check("After a reset the next batch starts a new reference", s == 201 and d["incidents"] == [], d if s != 201 else d["incidents"])
+
+    section = "Analytics, AI and automation"
+    s, d = call("GET", "/overview", token=atok); check("Overview returns every dataset in one call", s == 200 and any(o["dataset"]["id"] == did for o in d), s)
+    s, d = call("GET", f"/analytics?days=7&dataset_id={did}", token=atok); check("Analytics: incidents by check, trend and top columns", s == 200 and d["total"] >= 4 and len(d["daily"]) == 7 and "drift" in d["by_check"], s)
+    s, d = call("GET", "/ai/status", token=atok); ai_on = s == 200 and d["enabled"]; check("AI status endpoint reports whether a key is configured", s == 200 and "enabled" in d, s)
+    s, d = call("POST", f"/datasets/{did}/ask", {"question": "What is wrong with this dataset?"}, atok)
+    check("Ask-AI answers with verified numbers when a key is set, and says so plainly when it is not", (s == 200 and "grounded" in d) if ai_on else (s == 503 and "ANTHROPIC_API_KEY" in str(d)), f"{s} {d}")
+    s, d = call("POST", "/datasets", {"name": f"verify-auto-{uid}"}, atok); aid = d.get("id") if s == 201 else None
+    for _ in range(8):
+        call("POST", f"/datasets/{aid}/batches", {"records": batch()}, atok)
+    call("POST", f"/datasets/{aid}/batches", {"records": batch("null_spike")}, atok)
+    s, d = call("GET", f"/datasets/{aid}/summary", token=atok); was_open = s == 200 and d["open_incidents"]["critical"] >= 1
+    for _ in range(3):
+        call("POST", f"/datasets/{aid}/batches", {"records": batch()}, atok)
+    s, d = call("GET", f"/datasets/{aid}/summary", token=atok)
+    s2, inc2 = call("GET", f"/incidents?dataset_id={aid}", token=atok)
+    check("Automation: 3 clean batches in a row auto-resolve the incident", was_open and s == 200 and d["open_incidents"]["critical"] == 0 and d["health"] == 100 and any(i["auto_resolved"] for i in inc2), d if s == 200 else s)
+    if aid:
+        call("DELETE", f"/datasets/{aid}", token=atok)
 
     section = "Roles and team"
     s, d = call("GET", "/users", token=atok); check("Admin can list users", s == 200 and any(u["email"] == vmail for u in d), s)

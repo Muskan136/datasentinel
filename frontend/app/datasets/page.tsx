@@ -4,19 +4,18 @@ import Link from "next/link";
 import { useState } from "react";
 import Shell, { ago, healthFill, healthText } from "@/components/Shell";
 import { CountUp, LiveBadge, Skeleton, useLive, useToast } from "@/components/ui";
-import { api, type Dataset, type Me, type Summary } from "@/lib/api";
+import { api, type Me, type Overview } from "@/lib/api";
 
 function Tile({ label, children, tone = "" }: { label: string; children: React.ReactNode; tone?: string }) {
   return <div className="rounded-md border border-rule bg-surface p-4"><p className="text-xs text-mute">{label}</p><p className={`mt-1 text-3xl font-semibold ${tone}`}>{children}</p></div>;
 }
 
 function Overview({ me }: { me: Me }) {
-  const [rows, setRows] = useState<Summary[] | null>(null);
+  const [rows, setRows] = useState<Overview[] | null>(null);
   const [name, setName] = useState("");
   const toast = useToast();
   const load = async () => {
-    const ds = await api<Dataset[]>("/datasets");
-    setRows((await Promise.all(ds.map((d) => api<Summary>(`/datasets/${d.id}/summary`)))).sort((a, b) => a.health - b.health));
+    setRows(await api<Overview[]>("/overview"));          // one request for every dataset, already sorted worst-first
   };
   useLive(load, 8000);
   const act = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); await load(); toast(ok, "ok"); } catch (e) { toast((e as Error).message, "error"); } };

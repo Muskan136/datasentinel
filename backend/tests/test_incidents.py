@@ -127,7 +127,8 @@ def test_public_demo_login(client):
     assert client.post("/auth/demo").status_code == 200      # idempotent
 
 
-def test_csv_upload_reset_keys_export_delete(client):
+def test_csv_upload_reset_keys_export_delete(client, monkeypatch):
+    monkeypatch.setattr('app.alerts._resolve', lambda host: {'93.184.216.34'})   # pretend example.com is a public address
     import io
     h, did = setup(client)
     rng = np.random.default_rng(3)
