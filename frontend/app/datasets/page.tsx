@@ -14,8 +14,18 @@ function Overview({ me }: { me: Me }) {
   const [rows, setRows] = useState<Overview[] | null>(null);
   const [name, setName] = useState("");
   const toast = useToast();
+  const [loadErr, setLoadErr] = useState("");
   const load = async () => {
-    setRows(await api<Overview[]>("/overview"));          // one request for every dataset, already sorted worst-first
+    try {
+      setRows(await api<Overview[]>("/overview"));        // one request for every dataset, already sorted worst-first
+    } catch (e) {
+      if (!/not found/i.test((e as Error).message)) { setLoadErr((e as Error).message); throw e; }
+      // The API server is an older version without /overview: fall back to one request per dataset
+      const ds = await api<{ id: number }[]>("/datasets");
+      const all = await Promise.all(ds.map((d) => api<Overview>(`/datasets/${d.id}/summary`)));
+      setRows(all.sort((x, y) => x.health - y.health));
+    }
+    setLoadErr("");
   };
   useLive(load, 8000);
   const act = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); await load(); toast(ok, "ok"); } catch (e) { toast((e as Error).message, "error"); } };
@@ -35,6 +45,7 @@ function Overview({ me }: { me: Me }) {
           </div>
         )}
       </div>
+      {loadErr && <p role="alert" className="mb-3 rounded border border-crit/30 bg-crit/10 px-3 py-2 text-sm text-crit">Could not load datasets: {loadErr}. If the server was asleep, wait a minute; it retries automatically.</p>}
       {rows === null ? <div className="space-y-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div> : rows.length === 0 ? (
         <div className="rounded-md border border-dashed border-rule bg-surface p-10 text-center"><p className="font-medium">No datasets yet</p><p className="mx-auto mt-1 max-w-md text-sm text-mute">Add a dataset, then send it batches through the API or Python SDK. Admins can also load a sample stream with five known faults.</p></div>
       ) : (
