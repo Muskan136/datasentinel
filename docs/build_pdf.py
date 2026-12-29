@@ -101,7 +101,7 @@ S += [P("1. The problem and the idea", H1),
       P("What makes it different from a simple script is the combination: six independent detectors, an incident workflow with automation, a verified AI explainer, a live dashboard, and a measured accuracy benchmark, all backed by tests and deployed publicly."),
       P("Key facts", H2),
       table([["Item", "Value"], ["Detection checks", "6 (schema, volume, nulls, drift, freshness, anomaly)"], ["API endpoints", "32, documented automatically"],
-             ["Automated tests", "40 unit and integration tests, plus 70 end-to-end checks against a running server"], ["Fault recall (synthetic benchmark)", f"{res['recall']*100:.1f}% ({sum(v['detected'] for v in res['stats'].values())} of {sum(v['n'] for v in res['stats'].values())} injected faults)"],
+             ["Automated tests", "42 unit and integration tests, plus 81 end-to-end checks against a running server"], ["Fault recall (synthetic benchmark)", f"{res['recall']*100:.1f}% ({sum(v['detected'] for v in res['stats'].values())} of {sum(v['n'] for v in res['stats'].values())} injected faults)"],
              ["False alarms on clean batches", f"{res['false_alarms']} of {res['clean_batches']:,}"], ["Hosting", "Vercel (website), Render (API), Neon (PostgreSQL), all on free tiers"]], [62, 108]),
       PageBreak()]
 
@@ -136,7 +136,7 @@ S += [P("4. Detection engine", H1),
              ["Schema", "Column removed, added or retyped", "Compared with the majority schema of the last 10 batches", "Removed or retyped is critical; added is a warning"],
              ["Volume", "Partial loads, replayed data", "Robust z-score (median and MAD) plus ratio to the usual row count", "Under 0.5x or over 2x is critical"],
              ["Nulls", "Broken joins, unfilled fields", "Null-rate jump versus a robust baseline", "Rise of 20 points is critical"],
-             ["Drift", "Unit changes, population shifts", "Population Stability Index against a fixed reference (decile bins, or category mix)", "PSI 0.15 warning, 0.25 critical"],
+             ["Drift", "Unit changes, population shifts", "Population Stability Index against a fixed reference (decile bins, or category mix)", "PSI 0.10 warning, 0.25 critical (small-sample corrected)"],
              ["Freshness", "Stalled pipelines", "Age of newest batch versus the dataset's own cadence", "3x warning, 6x critical"],
              ["Anomaly", "Several metrics shifting together", "Isolation Forest over batch-level metrics, shown only if nothing sharper fired", "Low-confidence signal"]], [24, 40, 62, 44]),
       Spacer(1, 6), P("Health score", H2),
@@ -151,7 +151,7 @@ S += [P("5. Results and honest limits", H1),
              ["Detected faults attributed to the right check", "100%"], ["Detection delay", "0 batches (evaluated on arrival)"]], [75, 95]),
       P("Limits, stated plainly", H2)] + bullets([
         "The data is synthetic, and thresholds were tuned on this generator. Real data needs its own validation.",
-        "Subtle drift (+0.3 sigma) is detected only 30% of the time; the thresholds favour few false alarms.",
+        "Subtle drift (+0.3 sigma) is detected only 33% of the time; the thresholds favour few false alarms.",
         "An early version raised false alarms on 19% of clean batches (it flagged identifier columns and recovery batches). Fixing that is what produced the zero false-alarm result.",
         "Drift is measured against the first batch; a deliberate long-term change needs the 'accept as new normal' action."]) + [PageBreak()]
 
@@ -168,8 +168,8 @@ S += [P("6. Security and quality", H1),
              ["Upgrading an existing database broke the app", "Idempotent startup migration for new columns and indexes"]], [90, 80]),
       P("Remaining known risks are listed in docs/AUDIT.md: the login token is stored in the browser, the rate limiter is per server instance, there is no Content-Security-Policy yet, and migrations are a small helper rather than Alembic.", SM),
       P("Testing", H2)] + bullets([
-        "40 automated tests cover accounts and roles, profiling, every detector, incident lifecycle, auto-resolve, analytics, rate limiting, webhook safety, password rules, migrations and the AI features' number verification.",
-        "A single script, <b>verify_all.py</b>, runs 70 end-to-end checks against any running instance (including the live site) and writes an HTML report.",
+        "42 automated tests cover accounts and roles, profiling, every detector, incident lifecycle, auto-resolve, analytics, rate limiting, webhook safety, password rules, migrations and the AI features' number verification.",
+        "A single script, <b>verify_all.py</b>, runs 81 end-to-end checks against any running instance (including the live site) and writes an HTML report.",
         "Continuous integration runs the tests and builds the website on every commit."]) + [PageBreak()]
 
 S += [P("7. Technology", H1),

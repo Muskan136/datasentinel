@@ -41,17 +41,22 @@ def build_reference(records: list[dict]) -> dict:
             v = s.dropna().astype(float)
             cuts = np.unique(np.quantile(v, np.linspace(0.1, 0.9, 9)))
             props = np.bincount(np.searchsorted(cuts, v, side="right"), minlength=len(cuts) + 1) / len(v)
-            ref[str(c)] = {"kind": "numeric", "cuts": [float(x) for x in cuts], "props": [float(p) for p in props]}
+            ref[str(c)] = {"kind": "numeric", "cuts": [float(x) for x in cuts], "props": [float(p) for p in props], "n": int(len(v))}
         elif kind == "category" and s.notna().sum() >= 10:
             vc = s.dropna().astype(str).value_counts(normalize=True).head(20)
-            ref[str(c)] = {"kind": "category", "props": {k: float(p) for k, p in vc.items()}}
+            ref[str(c)] = {"kind": "category", "props": {k: float(p) for k, p in vc.items()}, "n": int(s.notna().sum())}
     return ref
 
 
-def psi(expected, actual) -> float:
+def psi(expected, actual, n_ref: int | None = None, n_cur: int | None = None) -> float:
+    """Population Stability Index. With small samples PSI is inflated by sampling noise of about (bins-1)*(1/n_ref + 1/n_cur),
+    so that expected noise is subtracted (Yurdakul's correction) when both sample sizes are known."""
     e = np.clip(np.asarray(expected, float), EPS, None)
     a = np.clip(np.asarray(actual, float), EPS, None)
-    return float(np.sum((a - e) * np.log(a / e)))
+    raw = float(np.sum((a - e) * np.log(a / e)))
+    if n_ref and n_cur:
+        raw -= (len(e) - 1) * (1.0 / n_ref + 1.0 / n_cur)
+    return max(0.0, raw)
 
 
 def profile_records(records: list[dict], reference: dict | None = None) -> dict:
@@ -71,7 +76,7 @@ def profile_records(records: list[dict], reference: dict | None = None) -> dict:
                 if ref and ref["kind"] == "numeric":
                     props = np.bincount(np.searchsorted(ref["cuts"], v, side="right"), minlength=len(ref["cuts"]) + 1) / len(v)
                     info["bins"] = [float(p) for p in props]
-                    info["psi"] = psi(ref["props"], props)
+                    info["psi"] = psi(ref["props"], props, ref.get("n"), len(v))
         elif kind == "category":
             vc = s.dropna().astype(str).value_counts()
             info["top_values"] = {k: int(x) for k, x in vc.head(10).items()}
@@ -80,6 +85,6 @@ def profile_records(records: list[dict], reference: dict | None = None) -> dict:
                 tot = vc.sum()
                 act = [vc.get(k, 0) / tot for k in keys] + [max(0.0, 1 - sum(vc.get(k, 0) for k in keys) / tot)]
                 exp = [ref["props"][k] for k in keys] + [max(0.0, 1 - sum(ref["props"].values()))]
-                info["psi"] = psi(exp, act)
+                info["psi"] = psi(exp, act, ref.get("n"), int(tot))
         cols[str(c)] = info
     return {"row_count": n, "columns": cols}

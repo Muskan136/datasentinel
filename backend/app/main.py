@@ -207,9 +207,8 @@ def list_datasets(db: Session = Depends(get_db), _: User = Depends(current_user)
 
 # ---------- ingestion + detection ----------
 def ingest_records(db: Session, ds: Dataset, records: list[dict]) -> tuple[Batch, list[Incident]]:
-    first = ds.reference is None
-    if first:
-        ds.reference = build_reference(records)
+    if ds.reference is None and len(records) >= config.MIN_REFERENCE_ROWS:
+        ds.reference = build_reference(records)          # tiny batches never become the drift reference
     prof = profile_records(records, ds.reference)
     q = select(Batch).where(Batch.dataset_id == ds.id)
     if ds.baseline_batch_id:
@@ -428,12 +427,31 @@ def overview(db: Session = Depends(get_db), _: User = Depends(current_user)):
                                     .group_by(Incident.dataset_id, Incident.severity)).all():
         inc[ds_id][sev] = n
     stats = {r[0]: (r[1], r[2]) for r in db.execute(select(Batch.dataset_id, func.count(), func.max(Batch.created_at)).group_by(Batch.dataset_id)).all()}
+    flagged = {b for (b,) in db.execute(select(Incident.batch_id).where(Incident.batch_id.is_not(None)))}
     out = []
     for d in db.scalars(select(Dataset).order_by(Dataset.id)).all():
         n, last = stats.get(d.id, (0, None))
+        recent = db.execute(select(Batch.id, Batch.row_count).where(Batch.dataset_id == d.id).order_by(Batch.id.desc()).limit(24)).all()[::-1]
         out.append({"dataset": {"id": d.id, "name": d.name}, "health": health_score(inc[d.id]), "open_incidents": dict(inc[d.id]),
-                    "batches": n, "last_batch_at": last.isoformat() if last else None})
+                    "batches": n, "last_batch_at": last.isoformat() if last else None,
+                    "trend": [{"rows": r, "flagged": i in flagged} for i, r in recent]})       # tiny sparkline per dataset
     return sorted(out, key=lambda r: r["health"])
+
+
+@app.get("/activity")
+def activity(limit: int = 15, db: Session = Depends(get_db), _: User = Depends(current_user)):
+    """Newest events across all datasets (new incidents and arriving batches) for the live feed."""
+    limit = max(1, min(limit, 50))
+    names = {d.id: d.name for d in db.scalars(select(Dataset)).all()}
+    ev = []
+    for i in db.scalars(select(Incident).order_by(Incident.updated_at.desc()).limit(limit)).all():
+        kind = "auto-resolved" if i.auto_resolved else i.status
+        ev.append({"type": "incident", "at": _utc(i.updated_at).isoformat(), "dataset_id": i.dataset_id, "dataset": names.get(i.dataset_id, "?"),
+                   "severity": i.severity, "text": f"{i.message} ({kind})"})
+    for b in db.scalars(select(Batch).order_by(Batch.id.desc()).limit(limit)).all():
+        ev.append({"type": "batch", "at": _utc(b.created_at).isoformat(), "dataset_id": b.dataset_id, "dataset": names.get(b.dataset_id, "?"),
+                   "severity": None, "text": f"Batch #{b.id} checked: {b.row_count} rows"})
+    return sorted(ev, key=lambda e: e["at"], reverse=True)[:limit]
 
 
 @app.get("/analytics")

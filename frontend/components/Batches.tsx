@@ -7,7 +7,7 @@ export default function Batches({ id, incidents, refresh, open, setOpen }: { id:
   const [rows, setRows] = useState<Batch[]>([]);
   useEffect(() => { api<Batch[]>(`/datasets/${id}/batches?limit=15`).then(setRows).catch(() => {}); }, [id, refresh]);
   return (
-    <div className="overflow-hidden rounded-md border border-rule bg-surface">
+    <div className="overflow-hidden card">
       {rows.map((b) => {
         const flags = incidents.filter((i) => i.batch_id === b.id).length;
         return (

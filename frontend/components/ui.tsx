@@ -107,7 +107,7 @@ export function HeroPulse() {
   }, []);
   const bg = ["bg-ok/70", "bg-warn", "bg-crit"];
   return (
-    <div className="rounded-lg border border-rule bg-surface p-4">
+    <div className="card p-4">
       <div className="mb-3 flex items-center justify-between text-xs text-mute"><span>Example: batches arriving</span><LiveBadge /></div>
       <div className="grid grid-cols-12 gap-1">{cells.map((c, i) => <div key={i} className={`h-7 rounded-sm transition-colors duration-500 ${bg[c]}`} />)}</div>
       <p className="mt-3 text-xs text-mute">Illustration only. Green is clean, amber is a warning, red is a critical incident.</p>

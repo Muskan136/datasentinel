@@ -14,7 +14,7 @@ export default function IncidentList({ items, me, onChange }: { items: Incident[
     try { await fn(); onChange(); toast(ok, "ok"); } catch (e) { toast((e as Error).message, "error"); } finally { setBusy(null); }
   }
   const set = (id: number, status: string) => run(id, () => api(`/incidents/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }), status === "resolved" ? "Marked as resolved" : "Acknowledged");
-  if (!items.length) return <p className="rounded-md border border-rule bg-surface p-6 text-mute">No incidents here. New problems will appear as batches arrive.</p>;
+  if (!items.length) return <p className="card p-6 text-mute">No incidents here. New problems will appear as batches arrive.</p>;
   return (
     <div className="space-y-3">
       <AnimatePresence initial={false}>

@@ -22,7 +22,7 @@ function Inner({ me }: { me: Me }) {
       <h1 className="text-2xl font-semibold tracking-tight">Team</h1>
       <p className="mb-5 text-sm text-mute">New sign-ups start as viewers. Promote people who should send data or handle incidents.</p>
       {msg && <p role="status" className="mb-3 rounded bg-brand/10 px-3 py-2 text-sm text-brand">{msg}</p>}
-      <div className="overflow-hidden rounded-md border border-rule bg-surface">
+      <div className="overflow-hidden card">
         {users.map((u) => (
           <div key={u.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-4 py-3 last:border-0">
             <span className="font-medium">{u.email}{u.id === me.id && <span className="ml-2 text-xs text-mute">(you)</span>}</span>

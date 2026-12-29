@@ -75,6 +75,6 @@ export async function download(path: string, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-export type Overview = Omit<Summary, "series">;
+export type Overview = Omit<Summary, "series"> & { trend?: { rows: number; flagged: boolean }[] };
 export type Analytics = { days: number; total: number; open: number; auto_resolved: number; mttr_minutes: number | null; by_check: Record<string, number>; by_severity: Record<string, number>; top_columns: { column: string; incidents: number }[]; daily: { date: string; incidents: number; batches: number }[] };
 export type AskResult = { answer: string; grounded: boolean; ungrounded_numbers: string[] };

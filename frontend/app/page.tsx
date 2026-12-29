@@ -36,11 +36,11 @@ export default function Landing() {
         <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-8 md:grid-cols-2 md:py-20">
           <div>
             <p className="mb-3 inline-block rounded-full border border-rule bg-surface px-3 py-1 text-xs text-mute">Data and ML monitoring platform</p>
-            <h1 className="text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">Know when your data breaks before anyone else does.</h1>
+            <h1 className="text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">Know when your data breaks <span className="text-gradient">before anyone else does.</span></h1>
             <p className="mt-5 max-w-lg text-lg leading-relaxed text-mute">DataSentinel checks every batch of data at ingestion, flags what broke, and explains each incident using only numbers it actually measured.</p>
             <div className="mt-8 flex flex-wrap items-start gap-3">
               <DemoButton className={primary}>Try the live demo</DemoButton>
-              <a href="https://github.com/Muskan136/datasentinel" className="rounded-md border border-rule bg-surface px-5 py-3 font-medium hover:bg-paper">View the code</a>
+              <a href="https://github.com/Muskan136/datasentinel" className="card px-5 py-3 font-medium hover:bg-paper">View the code</a>
             </div>
             <p className="mt-3 text-sm text-mute">No sign-up. The demo lets you inject faults and watch them get caught.</p>
           </div>
@@ -49,18 +49,18 @@ export default function Landing() {
 
         <section className="border-y border-rule bg-surface" aria-label="Results">
           <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-8 text-center sm:px-8 md:grid-cols-4">
-            {[["93.5%", "of injected faults detected"], ["0 / 1,418", "false alarms on clean batches"], ["6", "independent checks"], ["70", "end-to-end checks"]].map(([n, l]) => (
+            {[["93.8%", "of injected faults detected"], ["0 / 1,418", "false alarms on clean batches"], ["6", "independent checks"], ["81", "end-to-end checks"]].map(([n, l]) => (
               <div key={l}><dt className="num text-3xl font-semibold">{n}</dt><dd className="mt-1 text-sm text-mute">{l}</dd></div>
             ))}
           </dl>
-          <p className="px-4 pb-6 text-center text-xs text-mute">Measured by fault injection on synthetic data (322 faults, 60 streams). Subtle drift is caught only 30% of the time. Method and limits are in the README.</p>
+          <p className="px-4 pb-6 text-center text-xs text-mute">Measured by fault injection on synthetic data (322 faults, 60 streams). Subtle drift is caught only 33% of the time. Method and limits are in the README.</p>
         </section>
 
         <section className="mx-auto max-w-6xl px-4 py-16 sm:px-8">
           <h2 className="text-2xl font-semibold tracking-tight">What it catches</h2>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {CHECKS.map(([t, what, how]) => (
-              <article key={t} className="rounded-md border border-rule bg-surface p-5">
+              <article key={t} className="card p-5">
                 <h3 className="font-semibold">{t}</h3>
                 <p className="mt-2 text-sm leading-relaxed">{what}</p>
                 <p className="mt-2 text-sm text-mute">{how}</p>

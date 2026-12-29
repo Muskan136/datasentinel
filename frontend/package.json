@@ -8,6 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "6.0.1",
     "motion": "15.0.3",
     "next": "16.5.1",
     "react": "19.3.1",

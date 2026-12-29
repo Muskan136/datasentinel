@@ -14,7 +14,7 @@ function PasswordCard({ disabled }: { disabled: boolean }) {
     catch (e) { toast((e as Error).message, "error"); }
   }
   return (
-    <section className="mt-6 rounded-md border border-rule bg-surface p-4">
+    <section className="mt-6 card p-4">
       <h2 className="text-lg font-semibold">Change password</h2>
       {disabled ? <p className="mt-1 text-sm text-mute">The demo account cannot change its password.</p> : (
         <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
@@ -44,7 +44,7 @@ function Inner({ me }: { me: Me }) {
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
       <p className="mb-6 text-sm text-mute">Signed in as {me.email}.</p>
-      <section className="rounded-md border border-rule bg-surface p-4">
+      <section className="card p-4">
         <h2 className="text-lg font-semibold">API keys</h2>
         <p className="mb-3 text-sm text-mute">Use a key from your pipelines or notebooks instead of a password. Keys are shown once and can be revoked any time.</p>
         {isDemo ? <p className="text-sm text-mute">The demo account cannot create keys. Register your own account first.</p> : (
@@ -65,7 +65,7 @@ function Inner({ me }: { me: Me }) {
         </ul>
       </section>
       <PasswordCard disabled={isDemo} />
-      <section className="mt-6 rounded-md border border-rule bg-surface p-4">
+      <section className="mt-6 card p-4">
         <h2 className="text-lg font-semibold">Use it from Python</h2>
         <pre className="mt-3 overflow-x-auto rounded bg-paper p-3 text-xs">{snippet}</pre>
       </section>

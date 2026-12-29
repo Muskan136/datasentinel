@@ -26,7 +26,7 @@ export default function DatasetTools({ id, me, onDone }: { id: string; me: Me; o
   const btn = "rounded border border-rule bg-surface px-3 py-1.5 text-sm hover:bg-paper";
 
   return (
-    <section className="mb-10 rounded-md border border-rule bg-surface p-4">
+    <section className="mb-10 card p-4">
       <h2 className="text-lg font-semibold">Send data and manage this dataset</h2>
       {isDemo && <p className="mt-1 text-sm text-mute">The demo account is read-only here. Register your own account to upload files and change settings.</p>}
       <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); send(e.dataTransfer.files[0]); }}

@@ -1,3 +1,4 @@
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
 
 @theme {
@@ -11,7 +12,7 @@
   --color-ok: #1b8a6b;
   --color-warn: #b7791f;
   --color-crit: #c62f2f;
-  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 /* Soft dark theme (slate, not black). Same token names, so every component adapts. */
 [data-theme="dark"] {
@@ -40,3 +41,14 @@ body { background: var(--color-paper); color: var(--color-ink); font-family: var
 .skeleton { background: linear-gradient(90deg, var(--color-rule) 25%, color-mix(in srgb, var(--color-rule) 40%, var(--color-surface)) 50%, var(--color-rule) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 6px; }
 .cell-in { animation: cell-in .4s both; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---- product polish ---- */
+.card { background: var(--color-surface); border: 1px solid var(--color-rule); border-radius: 14px; box-shadow: 0 1px 2px rgb(15 27 45 / .04), 0 10px 28px -16px rgb(15 27 45 / .18); transition: box-shadow .2s, border-color .2s, transform .2s; }
+[data-theme="dark"] .card { box-shadow: 0 1px 2px rgb(0 0 0 / .25), 0 10px 28px -16px rgb(0 0 0 / .5); }
+.card-hover:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--color-brand) 55%, var(--color-rule)); }
+button.bg-brand-solid { background-image: linear-gradient(135deg, var(--color-brand-solid), color-mix(in srgb, var(--color-brand-solid) 62%, #8b5cf6)); box-shadow: 0 6px 16px -8px var(--color-brand-solid); transition: transform .15s, box-shadow .15s, opacity .15s; }
+button.bg-brand-solid:hover:not(:disabled) { transform: translateY(-1px); }
+button:active:not(:disabled) { transform: scale(.98); }
+.text-gradient { background: linear-gradient(90deg, var(--color-brand), #8b5cf6 60%, #14b8a6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@keyframes slide-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+.slide-in { animation: slide-in .35s both; }

@@ -157,6 +157,9 @@ if atok:
 
     section = "Analytics, AI and automation"
     s, d = call("GET", "/overview", token=atok); check("Overview returns every dataset in one call", s == 200 and any(o["dataset"]["id"] == did for o in d), s)
+    s, d = call("GET", "/overview", token=atok); mine = next((o for o in d if o["dataset"]["id"] == did), None) if s == 200 else None
+    check("Overview includes a sparkline trend with flagged batches", bool(mine) and len(mine["trend"]) >= 10 and any(t["flagged"] for t in mine["trend"]), s)
+    s, d = call("GET", "/activity?limit=10", token=atok); check("Live activity feed lists newest incidents and batches", s == 200 and len(d) >= 5 and {e["type"] for e in d} <= {"incident", "batch"}, s)
     s, d = call("GET", f"/analytics?days=7&dataset_id={did}", token=atok); check("Analytics: incidents by check, trend and top columns", s == 200 and d["total"] >= 4 and len(d["daily"]) == 7 and "drift" in d["by_check"], s)
     s, d = call("GET", "/ai/status", token=atok); ai_on = s == 200 and d["enabled"]; check("AI status endpoint reports whether a key is configured", s == 200 and "enabled" in d, s)
     s, d = call("POST", f"/datasets/{did}/ask", {"question": "What is wrong with this dataset?"}, atok)

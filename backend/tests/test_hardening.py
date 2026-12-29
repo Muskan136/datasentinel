@@ -135,3 +135,29 @@ def test_migration_adds_new_columns_and_indexes():
     assert set(ensure_columns(eng)) == {"datasets.baseline_batch_id", "datasets.clean_streak", "incidents.auto_resolved"}
     assert {i["name"] for i in inspect(eng).get_indexes("incidents")} >= {"ix_incidents_ds_status"}
     assert ensure_columns(eng) == []
+
+
+def test_overview_trend_and_activity_feed(client):
+    h, did = setup(client)
+    rng = feed(client, h, did)
+    client.post(f"/datasets/{did}/batches", json={"records": [{**r, "amount": None} for r in make(rng)]}, headers=h)
+    ov = client.get("/overview", headers=h).json()[0]
+    assert len(ov["trend"]) == 7 and ov["trend"][-1]["flagged"] is True and ov["trend"][0]["flagged"] is False
+    ev = client.get("/activity?limit=5", headers=h).json()
+    assert len(ev) == 5 and {e["type"] for e in ev} <= {"incident", "batch"}
+    assert ev == sorted(ev, key=lambda e: e["at"], reverse=True)
+    assert any(e["type"] == "incident" and e["dataset"] == "orders" and e["severity"] == "critical" for e in client.get("/activity?limit=50", headers=h).json())
+    assert client.get("/activity").status_code == 401
+
+
+def test_tiny_first_batches_do_not_poison_the_drift_reference(client):
+    h, did = setup(client)
+    rng = np.random.default_rng(5)
+    for _ in range(4):                                     # four small batches: no reference yet, so no drift can be reported
+        r = client.post(f"/datasets/{did}/batches", json={"records": make(rng, n=30)}, headers=h).json()
+        assert all(i["check"] != "drift" for i in r["incidents"])
+        assert "psi" not in r["batch"]["profile"]["columns"]["amount"]
+    big = client.post(f"/datasets/{did}/batches", json={"records": make(rng)}, headers=h).json()      # first large batch becomes the reference
+    assert big["batch"]["profile"]["columns"]["amount"]["psi"] < 0.01
+    later = client.post(f"/datasets/{did}/batches", json={"records": make(rng)}, headers=h).json()
+    assert all(i["check"] != "drift" for i in later["incidents"])

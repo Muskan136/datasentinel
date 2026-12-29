@@ -15,6 +15,13 @@ Catches schema changes, null spikes, volume drops, drift and stale data the mome
 
 </div>
 
+| | |
+|---|---|
+| **Website** | https://datasentinel-psi.vercel.app |
+| **API and docs** | https://datasentinel-9gp9.onrender.com/docs |
+| **Source** | https://github.com/Muskan136/datasentinel |
+| **Status** | Free hosting sleeps when idle, so the first request can take about 30 seconds |
+
 > **No sign-up needed.** Open the demo, go to `orders-demo`, click **Null spike** and watch the incident, health gauge and charts react in real time.
 > The API runs on a free server that sleeps when idle, so the very first request can take about 30 seconds.
 
@@ -28,7 +35,7 @@ Pipelines and models fail **silently**: a column goes null, a unit changes, a fe
 | **6 detection checks** | schema, volume, nulls, drift (PSI), freshness, anomaly (Isolation Forest) |
 | **Incident workflow** | open → acknowledged → resolved, de-duplicated, with Slack-compatible webhook alerts for critical issues |
 | **Verified explanations** | an LLM (optional key) may only use numbers from the evidence, and the app checks every number it writes against that evidence |
-| **Live dashboard** | auto-refreshing, animated health gauge, batch-history strip, trend charts with incident markers, command palette (`Ctrl K`), light/dark theme, mobile tab bar |
+| **Live dashboard** | sidebar layout, auto-refreshing, live activity feed, sparklines, animated health gauge, batch-history strip, charts you can click to inspect a batch, command palette (`Ctrl K`) and keyboard shortcuts, light/dark theme, mobile tab bar |
 | **Bring your own data** | drag-and-drop CSV upload, a Python SDK, and long-lived API keys for pipelines |
 | **Operations** | "accept as new normal" baseline reset, incident export to CSV, per-dataset alert webhooks with a test button |
 | **Analytics** | incidents per day, which checks fire most, most affected columns, average time to resolve |
@@ -45,13 +52,13 @@ Measured by **fault injection**: 60 streams × 30 batches of a synthetic orders 
 |---|---|
 | null spike, column dropped, type change, volume drop, volume spike | 100% |
 | unit change (×100), major drift (+1σ), category shift | 100% |
-| subtle drift (+0.3σ) | **30%** |
-| **Overall** | **93.5%** (301 of 322), each attributed to the correct check |
+| subtle drift (+0.3σ) | **33%** |
+| **Overall** | **93.8%** (302 of 322), each attributed to the correct check |
 | **False alarms on clean batches** | **0 of 1,418** |
 
 Reproduce it: `cd backend && python -m benchmark.run_benchmark 60`
 
-**Honest limits:** the data is synthetic and the thresholds were tuned on this generator. An earlier version had a 19% false-alarm rate (it flagged id columns and recovery batches); excluding id-like columns and comparing against a majority baseline fixed it. Small shifts need more rows or lower thresholds. Drift is measured against the first batch, so a deliberate long-term change needs a reference reset (planned).
+**Honest limits:** the data is synthetic and the thresholds were tuned on this generator. An earlier version had a 19% false-alarm rate (it flagged id columns and recovery batches); excluding id-like columns and comparing against a majority baseline fixed it. Small shifts need more rows or lower thresholds. PSI uses the industry-standard 0.10 / 0.25 thresholds with a small-sample noise correction, and a dataset needs a batch of at least 100 rows before a drift reference is built. Drift is measured against the first batch, so a deliberate long-term change needs a reference reset (planned).
 
 ## Architecture
 ```mermaid
@@ -94,10 +101,10 @@ print([i["message"] for i in result["incidents"]])
 4. **Always on:** ping `<api>/health` every 5 minutes with UptimeRobot (free).
 
 ## Tests
-`cd backend && pytest -q` runs 40 tests: auth and roles, profiling, every check, the incident lifecycle, auto-resolve, analytics, rate limiting, the webhook safety guard, password rules, explainer and Ask-AI grounding, migrations, and the demo account's limits. CI also builds the frontend.
+`cd backend && pytest -q` runs 42 tests: auth and roles, profiling, every check, the incident lifecycle, auto-resolve, analytics, rate limiting, the webhook safety guard, password rules, explainer and Ask-AI grounding, migrations, and the demo account's limits. CI also builds the frontend.
 
 ## Verify everything yourself
-`backend/verify_all.py` runs 70 end-to-end checks (accounts, every endpoint, every fault type, roles, API keys, demo limits, website pages) against any running instance and writes an HTML report:
+`backend/verify_all.py` runs 81 end-to-end checks (accounts, every endpoint, every fault type, roles, API keys, demo limits, website pages) against any running instance and writes an HTML report:
 ```bash
 python backend/verify_all.py https://datasentinel-9gp9.onrender.com --email you@example.com --password YOURPASS --web https://datasentinel-psi.vercel.app
 ```
@@ -113,8 +120,22 @@ sdk/                datasentinel.py
 ```
 
 ## Documentation
-- [Architecture](docs/ARCHITECTURE.md) · [API reference](docs/API.md) (generated from the code) · [Audit: problems found and fixed](docs/AUDIT.md) · [Security](SECURITY.md)
-- [Project report (PDF)](docs/DataSentinel-Project-Report.pdf): architecture, features, technology and real-world uses
+| Topic | Where |
+|---|---|
+| Product vision, users, comparison with other tools | [docs/PRODUCT.md](docs/PRODUCT.md) |
+| Startup-style one-pager (concept, no fake traction) | [docs/PITCH.md](docs/PITCH.md) |
+| Getting started and FAQ | [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) · [docs/FAQ.md](docs/FAQ.md) |
+| Deploy on free tiers, with troubleshooting | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Architecture and design decisions | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| API reference (generated from the code) | [docs/API.md](docs/API.md) |
+| Concepts in plain language (PSI, MAD, Isolation Forest) | [docs/CONCEPTS.md](docs/CONCEPTS.md) |
+| Audit: problems found and fixed | [docs/AUDIT.md](docs/AUDIT.md) · [SECURITY.md](SECURITY.md) |
+| Explaining the project in an interview | [docs/INTERVIEW-GUIDE.md](docs/INTERVIEW-GUIDE.md) |
+| Roadmap and changelog | [docs/ROADMAP.md](docs/ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) |
+| Project report (PDF) | [docs/DataSentinel-Project-Report.pdf](docs/DataSentinel-Project-Report.pdf) |
+| Backend, frontend, SDK guides | [backend/](backend/README.md) · [frontend/](frontend/README.md) · [sdk/](sdk/README.md) |
+| Example datasets and a real-data replay | [examples/](examples/README.md) |
+| Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## Roadmap
 - [x] Auth, ingestion, profiling, six checks, incidents, alerts, verified explainer

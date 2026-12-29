@@ -9,7 +9,7 @@ import numpy as np
 SEV_RANK = {"info": 0, "warning": 1, "critical": 2}
 BASELINE_WINDOW = 10
 MIN_HISTORY = 3
-PSI_WARN, PSI_CRIT = 0.15, 0.25
+PSI_WARN, PSI_CRIT = 0.10, 0.25
 
 
 @dataclass

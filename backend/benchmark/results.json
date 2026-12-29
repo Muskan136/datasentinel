@@ -37,8 +37,8 @@
     },
     "subtle_drift": {
       "n": 30,
-      "detected": 9,
-      "attributed": 9
+      "detected": 10,
+      "attributed": 10
     },
     "category_shift": {
       "n": 38,
@@ -48,6 +48,6 @@
   },
   "clean_batches": 1418,
   "false_alarms": 0,
-  "recall": 0.9347826086956522,
+  "recall": 0.937888198757764,
   "precision": 1.0
 }

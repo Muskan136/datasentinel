@@ -18,7 +18,7 @@ export default function Ask({ id }: { id: string }) {
     catch (e) { toast((e as Error).message, "error"); } finally { setBusy(false); }
   }
   return (
-    <section className="mb-10 rounded-md border border-rule bg-surface p-4">
+    <section className="mb-10 card p-4">
       <h2 className="text-lg font-semibold">Ask about this dataset</h2>
       {enabled === false ? (
         <p className="mt-1 text-sm text-mute">AI answers are switched off because the server has no <code>ANTHROPIC_API_KEY</code>. Everything else works without it. The answers, when enabled, use only this dataset&apos;s measured data and every number is checked against it.</p>

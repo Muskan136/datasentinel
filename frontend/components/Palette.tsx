@@ -41,7 +41,7 @@ export default function Palette({ admin }: { admin: boolean }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[15vh]" onClick={() => setOpen(false)} role="dialog" aria-modal="true" aria-label="Command palette">
-      <div className="cell-in w-full max-w-lg overflow-hidden rounded-lg border border-rule bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="cell-in w-full max-w-lg overflow-hidden card shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} placeholder="Type to jump anywhere…" aria-label="Search commands"
           onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, shown.length - 1)); } if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); } if (e.key === "Enter") go(shown[sel]); }}
           className="w-full border-b border-rule bg-transparent px-4 py-3 text-sm outline-none" />

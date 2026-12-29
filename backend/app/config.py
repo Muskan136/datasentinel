@@ -13,3 +13,4 @@ TOKEN_MINUTES = int(os.getenv("TOKEN_MINUTES", "480"))
 MAX_ROWS_PER_BATCH = int(os.getenv("MAX_ROWS_PER_BATCH", "50000"))
 MAX_BODY_BYTES = int(os.getenv("MAX_BODY_BYTES", str(12 * 1024 * 1024)))
 AUTO_RESOLVE_AFTER = int(os.getenv("AUTO_RESOLVE_AFTER", "3"))   # consecutive clean batches that close open incidents
+MIN_REFERENCE_ROWS = int(os.getenv("MIN_REFERENCE_ROWS", "100"))   # a drift reference built from fewer rows is too noisy to trust
